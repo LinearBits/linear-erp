@@ -8,6 +8,8 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/templateengine"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -133,12 +135,7 @@ func (s *Service) loadMenu(ctx context.Context, page *Page, only []string) (*men
 	if err != nil {
 		return nil, err
 	}
-	groups, err := s.modifierGroups(ctx)
-	if err != nil {
-		return nil, err
-	}
 	m := &menu{tooLong: tooLong, categories: []Category{}, items: []Item{}, groups: []Group{}}
-	used := map[string]bool{}
 	for _, row := range rows {
 		id, category := conv.AsString(row["id"]), conv.AsString(row["category_id"])
 		if names[category] == "" {
@@ -157,19 +154,21 @@ func (s *Service) loadMenu(ctx context.Context, page *Page, only []string) (*men
 		if hasVariants && len(item.Variants) == 0 {
 			continue
 		}
-		for _, g := range groups {
-			if g.appliesTo(id, category) {
-				item.GroupIDs, used[g.ID] = append(item.GroupIDs, g.ID), true
-			}
-		}
 		m.items = append(m.items, item)
 	}
 	if err := s.priceMenu(ctx, m); err != nil {
 		return nil, err
 	}
-	for _, g := range groups {
-		if used[g.ID] {
-			m.groups = append(m.groups, g)
+	m.groups, err = s.modifierGroups(ctx, m.items)
+	if err != nil {
+		return nil, err
+	}
+	for i := range m.items {
+		item := &m.items[i]
+		for _, g := range m.groups {
+			if g.appliesTo(item.ID, item.CategoryID) {
+				item.GroupIDs = append(item.GroupIDs, g.ID)
+			}
 		}
 	}
 	m.sort(page.CategoryIDs, names)
@@ -250,7 +249,7 @@ func (m *menu) sort(chosen []string, names map[string]string) {
 func (s *Service) menuProducts(ctx context.Context, page *Page, only []string) ([]map[string]any, error) {
 	out, seen := []map[string]any{}, map[string]bool{}
 	read := func(filter map[string]any) error {
-		rows, _, err := s.catalog.ListProductRecords(ctx, scoped(ctx, filter), maxMenuItems+1, 0)
+		rows, _, err := s.catalog.ListProductRecords(pagination.WithScan(ctx), scoped(ctx, filter), maxMenuItems+1, 0)
 		if err != nil {
 			return err
 		}
@@ -305,9 +304,12 @@ func (s *Service) variants(ctx context.Context, productIDs []string) (map[string
 	if len(productIDs) == 0 {
 		return out, nil
 	}
-	rows, _, err := s.catalog.ListVariantRecords(ctx, scoped(ctx, map[string]any{"product_id": map[string]any{"$in": productIDs}}), maxMenuVariants, 0)
+	rows, _, err := s.catalog.ListVariantRecords(pagination.WithScan(ctx), scoped(ctx, map[string]any{"product_id": map[string]any{"$in": productIDs}}), maxMenuVariants+1, 0)
 	if err != nil {
 		return nil, err
+	}
+	if len(rows) > maxMenuVariants {
+		return nil, apperr.Validation("the menu has too many variants")
 	}
 	for _, row := range rows {
 		id := conv.AsString(row["product_id"])
@@ -332,34 +334,28 @@ func (s *Service) categoryNames(ctx context.Context) (map[string]string, error) 
 
 // modifierGroups are the till's active groups that have something to choose, as
 // ModifierSheet asks them.
-func (s *Service) modifierGroups(ctx context.Context) ([]Group, error) {
-	rows, _, err := s.deps.CRUD.List(ctx, "POSModifierGroup", scoped(ctx, map[string]any{"is_active": true}), maxGroups, 0)
+func (s *Service) modifierGroups(ctx context.Context, items []Item) ([]Group, error) {
+	if len(items) == 0 {
+		return []Group{}, nil
+	}
+	ctx = pagination.WithScan(ctx)
+	filter := pagination.IncludeTotal(scoped(ctx, map[string]any{"is_active": true}))
+	rows, total, err := s.deps.CRUD.List(ctx, "POSModifierGroup", filter, pagination.ScanPageSize, 0)
 	if err != nil {
 		return nil, err
 	}
-	if len(rows) == 0 {
-		return nil, nil
-	}
-	options, _, err := s.deps.CRUD.List(ctx, "POSModifierOption", scoped(ctx, map[string]any{"is_active": true}), maxOptions, 0)
-	if err != nil {
-		return nil, err
+	if total > int64(len(rows)) {
+		return nil, apperr.Validation("too many active modifier groups to build the menu")
 	}
 	slices.SortStableFunc(rows, byDisplayOrder)
-	slices.SortStableFunc(options, byDisplayOrder)
-	byGroup := map[string][]Option{}
-	for _, row := range options {
-		id := conv.AsString(row["group_id"])
-		byGroup[id] = append(byGroup[id], Option{
-			ID: conv.AsString(row["id"]), Name: conv.AsString(row["name"]), Price: conv.ToFloat64(row["price_delta"]),
-		})
-	}
-	out := []Group{}
+	groups := []Group{}
+	var ids []string
 	for _, row := range rows {
 		g := Group{
 			ID: conv.AsString(row["id"]), Name: conv.AsString(row["name"]), Min: conv.ToInt(row["min_select"]), Max: conv.ToInt(row["max_select"]),
 			productIDs: conv.AsStringList(row["product_ids"]), categoryIDs: conv.AsStringList(row["category_ids"]),
 		}
-		if g.Options = byGroup[g.ID]; len(g.Options) == 0 {
+		if !slices.ContainsFunc(items, func(i Item) bool { return g.appliesTo(i.ID, i.CategoryID) }) {
 			continue
 		}
 		if conv.ToBool(row["required"]) {
@@ -368,9 +364,35 @@ func (s *Service) modifierGroups(ctx context.Context) ([]Group, error) {
 		if conv.AsString(row["selection_mode"]) == "single" {
 			g.Max = 1
 		}
-		out = append(out, g)
+		groups = append(groups, g)
+		ids = append(ids, g.ID)
 	}
-	return out, nil
+	if len(ids) == 0 {
+		return groups, nil
+	}
+	if len(ids) > maxGroups {
+		return nil, apperr.Validation("the menu has too many modifier groups")
+	}
+	filter = scoped(ctx, map[string]any{"is_active": true, "group_id": map[string]any{"$in": ids}})
+	options, _, err := s.deps.CRUD.List(ctx, "POSModifierOption", filter, maxOptions+1, 0)
+	if err != nil {
+		return nil, err
+	}
+	if len(options) > maxOptions {
+		return nil, apperr.Validation("the menu has too many modifier options")
+	}
+	slices.SortStableFunc(options, byDisplayOrder)
+	byGroup := map[string][]Option{}
+	for _, row := range options {
+		id := conv.AsString(row["group_id"])
+		byGroup[id] = append(byGroup[id], Option{
+			ID: conv.AsString(row["id"]), Name: conv.AsString(row["name"]), Price: conv.ToFloat64(row["price_delta"]),
+		})
+	}
+	for i := range groups {
+		groups[i].Options = byGroup[groups[i].ID]
+	}
+	return slices.DeleteFunc(groups, func(g Group) bool { return len(g.Options) == 0 }), nil
 }
 
 func byDisplayOrder(a, b map[string]any) int {
