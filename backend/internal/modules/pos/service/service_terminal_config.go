@@ -270,13 +270,13 @@ func (s *DefaultService) SavePosTerminalConfig(
 			regName = "Register"
 		}
 		record := map[string]any{
-			"id":                   uuid.New().String(),
-			"tenant_id":            scope.TenantID,
-			"company_id":           scope.CompanyID,
-			"register_id":          registerID,
+			"id":                    uuid.New().String(),
+			"tenant_id":             scope.TenantID,
+			"company_id":            scope.CompanyID,
+			"register_id":           registerID,
 			"last_used_register_id": registerID,
-			"config_name":          regName + " profile",
-			"is_active":            true,
+			"config_name":           regName + " profile",
+			"is_active":             true,
 		}
 		for k, v := range patch {
 			record[k] = v

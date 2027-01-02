@@ -434,15 +434,15 @@ func newGiftCardService(repo types.Repository) types.Service {
 }
 
 type giftCardRepoStub struct {
-	pinHashes        map[string]string
-	pinStates        map[string]types.PinState
-	companyCurrency  string
-	companyLoc       *time.Location
-	cardsByCode      map[string]*types.GiftCard
-	cardsByID        map[string]*types.GiftCard
-	ledgers          []*types.GiftCardLedger
-	alwaysCollide    bool
-	chargeErr        error
+	pinHashes          map[string]string
+	pinStates          map[string]types.PinState
+	companyCurrency    string
+	companyLoc         *time.Location
+	cardsByCode        map[string]*types.GiftCard
+	cardsByID          map[string]*types.GiftCard
+	ledgers            []*types.GiftCardLedger
+	alwaysCollide      bool
+	chargeErr          error
 	markExpiredCalls   int
 	markExpiredCutoffs []time.Time
 	chargeCalls        int

@@ -102,9 +102,9 @@ func NewStandalonePorts(cfg StandalonePortsConfig) (*StandalonePorts, error) {
 	flagDefaults := cfg.FeatureFlagDefaults
 	if flagDefaults == nil {
 		flagDefaults = map[string]bool{
-			"erp":                        true,
-			"erp_self_serve_workspaces":  false,
-			"jobs_customers":             false,
+			"erp":                       true,
+			"erp_self_serve_workspaces": false,
+			"jobs_customers":            false,
 		}
 	}
 	flags, err := flagsync.New(flagsync.Config{

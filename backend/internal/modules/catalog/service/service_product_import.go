@@ -116,7 +116,7 @@ func (s *DefaultService) ImportProducts(
 	}
 	seenSKUs := make(map[string]int, len(req.Products))
 	seenBarcodes := make(map[string]int, len(req.Products))
-	seenNames := map[string]int{} // a preview saves nothing a later row could clash with
+	seenNames := map[string]int{}            // a preview saves nothing a later row could clash with
 	plannedCategories := map[string]string{} // lower -> display name
 	createdCategories := []string{}
 	canEditChecked := false

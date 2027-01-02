@@ -29,9 +29,9 @@ import (
 const systemCustomItemSKU = "SYS-CUSTOM-ITEM"
 
 const (
-	maxCustomItemNameLen     = 200
-	maxTaxExemptReasonLen    = 500
-	maxTaxExemptCertLen      = 120
+	maxCustomItemNameLen  = 200
+	maxTaxExemptReasonLen = 500
+	maxTaxExemptCertLen   = 120
 )
 
 // validateCustomSaleItem checks that an ad-hoc custom line carries a name and

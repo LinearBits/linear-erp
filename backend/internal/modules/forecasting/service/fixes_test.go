@@ -62,7 +62,7 @@ func (db tzDBTX) Exec(context.Context, string, ...any) (pgconn.CommandTag, error
 	return pgconn.CommandTag{}, nil
 }
 func (db tzDBTX) Query(context.Context, string, ...any) (pgx.Rows, error) { return nil, nil }
-func (db tzDBTX) QueryRow(context.Context, string, ...any) pgx.Row      { return tzQueryRow{val: db.tz} }
+func (db tzDBTX) QueryRow(context.Context, string, ...any) pgx.Row        { return tzQueryRow{val: db.tz} }
 
 func TestCompanyLocationRejectsLocalAndTrimsName(t *testing.T) {
 	scope := tenant.ResolvedScope{Scope: tenant.Scope{TenantID: "00000000-0000-0000-0000-000000000001", CompanyID: "c1"}}
