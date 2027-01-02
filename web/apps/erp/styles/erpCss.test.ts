@@ -26,6 +26,24 @@ function blocksFor(selector: string): string[] {
 }
 
 describe('erp.css', () => {
+  it('keeps widget values and padding compact across ERP densities', () => {
+    const root = blocksFor(':root').join();
+    expect(root).toContain('--erp-widget-value-size: 1.125rem');
+    expect(root).toContain('--erp-widget-padding: 0.3125rem 0.5rem');
+    for (const selector of ['.erp-stat', '.erp-overview > *', '.erp-metric-strip > div']) {
+      expect(blocksFor(selector).join()).toContain('padding: var(--erp-widget-padding)');
+    }
+    expect(blocksFor(".erp-app[data-density='comfortable']").join()).toContain(
+      '--erp-widget-padding: 0.375rem 0.625rem',
+    );
+    expect(blocksFor(".erp-app[data-density='spacious']").join()).toContain(
+      '--erp-widget-padding: 0.5rem 0.75rem',
+    );
+    const value = blocksFor('.erp-widget-value').join();
+    expect(value).toContain('font-size: var(--erp-widget-value-size)');
+    expect(value).toContain('font-weight: 500');
+  });
+
   it('separates summary cards on every page, including loading and wrapped rows', () => {
     expect(blocksFor(':root').join()).toContain('--erp-widget-gap: clamp(0.5rem, 1cqi, 0.75rem)');
     for (const selector of ['.erp-kpis', '.erp-overview', '.erp-metric-strip']) {
@@ -54,7 +72,10 @@ describe('erp.css', () => {
     expect(css).toContain('& .erp-studio-statbar {');
     expect(css).toContain('container: erp-figures / inline-size');
     expect(css).toContain('@container erp-figures (width < 18rem)');
-    expect(css).toContain('@container erp-figures (min-width: 64rem)');
+    expect(css).toMatch(
+      /@container erp-figures \(min-width: 57rem\)\s*\{\s*--columns: var\(--large-columns, 6\)/,
+    );
+    expect(css).toMatch(/@container erp-figures \(min-width: 78rem\)\s*\{\s*--columns: 8/);
   });
 
   it('includes neutral metrics and preserves semantic status colors', () => {

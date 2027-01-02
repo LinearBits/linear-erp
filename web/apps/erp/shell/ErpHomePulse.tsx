@@ -24,7 +24,10 @@ export function ErpHomePulse({
       aria-labelledby={id}
       className="erp-home-pulse flex flex-col gap-2"
     >
-      <h2 id={id} className="flex items-center gap-2 text-sm font-semibold text-foreground">
+      <h2
+        id={id}
+        className={cn(chromeText.sm, 'flex items-center gap-2 font-medium text-foreground')}
+      >
         <Icon aria-hidden="true" className="size-4 shrink-0 text-[var(--eh-ink)]" />
         {title}
       </h2>
@@ -54,28 +57,28 @@ export function ErpHomePulseCard({
     <ErpScreenLink
       href={href}
       data-erp-hue={hue}
-      className={cn(focusRing, 'erp-card group flex h-full min-w-0 items-start gap-3 border p-3.5')}
+      className={cn(focusRing, 'erp-card group flex h-full min-w-0 items-start gap-2 border p-2.5')}
     >
       <span
         aria-hidden="true"
-        className="erp-chip size-9 transition-colors group-hover:bg-[var(--eh-soft-2)] motion-reduce:transition-none"
+        className="erp-chip size-6 transition-colors group-hover:bg-[var(--eh-soft-2)] motion-reduce:transition-none"
       >
-        <Icon className="size-4.5" strokeWidth={1.75} />
+        <Icon className="size-3.5" strokeWidth={1.75} />
       </span>
       <div className="min-w-0 flex-1">
-        <span dir="auto" className={cn(chromeText.sm, 'block font-medium text-ink2')}>
+        <span dir="auto" className={cn(chromeText.xs, 'block text-ink2')}>
           {label}
         </span>
         <span
           dir="auto"
-          className="mt-1 block text-2xl leading-tight font-semibold tracking-tight wrap-anywhere text-foreground tabular-nums [unicode-bidi:isolate]"
+          className="erp-widget-value mt-0.5 block text-foreground [unicode-bidi:isolate]"
         >
           {value}
         </span>
         {hint && (
           <span
             dir="auto"
-            className={cn(chromeText.xs, 'mt-1 block wrap-anywhere text-foreground-light')}
+            className={cn(chromeText.xs, 'mt-0.5 block wrap-anywhere text-foreground-light')}
           >
             {hint}
           </span>

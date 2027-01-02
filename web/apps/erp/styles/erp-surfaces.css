@@ -16,8 +16,8 @@
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  padding: var(--erp-panel-pad);
-  gap: 0.25rem;
+  padding: var(--erp-widget-padding);
+  gap: 0.125rem;
   text-align: start;
   color: var(--text);
   background: var(--surface-100, var(--surface));
@@ -49,7 +49,7 @@
   justify-content: space-between;
   gap: 0.25rem;
   color: var(--studio-ink, var(--text-2));
-  font-size: max(0.8125rem, 12px);
+  font-size: max(0.75rem, 12px);
   overflow-wrap: anywhere;
 }
 .erp-overview > * > span svg {
@@ -57,12 +57,12 @@
   block-size: 1rem;
   color: var(--eh-ink, var(--accent-text));
 }
-.erp-overview strong {
-  font-size: clamp(1.25rem, 3cqi, 1.625rem);
-  font-weight: 600;
+.erp-overview strong,
+.erp-metric-strip > div > strong {
+  font-size: var(--erp-widget-value-size);
+  font-weight: 500;
   overflow-wrap: anywhere;
   line-height: 1.2;
-  letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
 }
 .erp-overview > * > svg {
@@ -75,7 +75,6 @@
   .erp-overview > * > span {
     min-block-size: 2.5em;
     align-items: start;
-    font-size: max(0.75rem, 12px);
   }
 }
 .erp-hero__identity {
@@ -102,7 +101,7 @@
   border: 1px solid var(--eh-line, var(--border));
   border-radius: var(--erp-card-radius);
   background: color-mix(in oklab, var(--surface) 85%, transparent);
-  padding: 0.5rem clamp(0.5rem, 1.2cqi, 0.875rem);
+  padding: var(--erp-widget-padding);
   overflow-wrap: anywhere;
 }
 .erp-hero__actions {

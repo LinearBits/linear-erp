@@ -99,15 +99,15 @@ export function WidgetFrame({
         SPAN_CLASS[span],
       )}
     >
-      <header className="flex min-w-0 items-center justify-between gap-2 px-4 pt-4 @max-[18rem]/widget:[&>a]:size-8 @max-[18rem]/widget:[&>a]:justify-center @max-[18rem]/widget:[&>a]:bg-[var(--eh-soft)]">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <span aria-hidden="true" className="erp-chip size-8 shrink-0">
-            <Icon className="size-4" strokeWidth={1.75} />
+      <header className="flex min-w-0 items-center justify-between gap-2 px-3 pt-2.5 @max-[18rem]/widget:[&>a]:size-8 @max-[18rem]/widget:[&>a]:justify-center @max-[18rem]/widget:[&>a]:bg-[var(--eh-soft)]">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <span aria-hidden="true" className="erp-chip size-6 shrink-0">
+            <Icon className="size-3.5" strokeWidth={1.75} />
           </span>
           <div className="min-w-0">
             <Heading
               id={titleId}
-              className="text-sm font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]"
+              className={cn(chromeText.sm, 'font-medium text-foreground [overflow-wrap:anywhere]')}
             >
               {title}
             </Heading>
@@ -124,7 +124,7 @@ export function WidgetFrame({
           </SeeAll>
         )}
       </header>
-      <div className={cn('min-w-0 flex-1 p-4 pt-3', bodyClassName)}>{children}</div>
+      <div className={cn('min-w-0 flex-1 px-3 pt-2 pb-2.5', bodyClassName)}>{children}</div>
     </section>
   );
 }

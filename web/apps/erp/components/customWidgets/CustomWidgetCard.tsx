@@ -55,7 +55,7 @@ const TYPE_ICONS: Readonly<Record<string, LucideIcon>> = {
   'nav-cards': CompassIcon,
 };
 
-const HEADLINE = 'text-[length:var(--fs-2xl)] leading-tight font-semibold text-ink tabular-nums';
+const HEADLINE = 'erp-widget-value text-ink';
 
 function asObject(data: unknown): Row | null {
   return typeof data === 'object' && data !== null && !Array.isArray(data) ? (data as Row) : null;
@@ -139,10 +139,10 @@ function QueryWidgetBody({
           {figures.map((figure) => (
             <div
               key={figure.key}
-              className="rounded-[var(--radius)] border border-edge bg-panel2/40 px-2.5 py-2"
+              className="rounded-[var(--radius)] border border-edge bg-panel2/40 px-2 py-1.5"
             >
               <dt className={cn(chromeText.xs, 'truncate text-ink3')}>{figure.label}</dt>
-              <dd className={cn(chromeText.sm, 'mt-0.5 font-semibold text-ink tabular-nums')}>
+              <dd className={cn(chromeText.sm, 'mt-0.5 font-medium text-ink tabular-nums')}>
                 {figure.percent ? formatPercent(figure.value) : formatMoney(figure.value, currency)}
               </dd>
             </div>

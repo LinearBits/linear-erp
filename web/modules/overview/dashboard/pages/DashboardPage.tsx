@@ -67,8 +67,8 @@ function LoadingBody({ figures }: { readonly figures: boolean }) {
     <ErpStack>
       {figures && <KpiStripSkeleton count={6} />}
       <WidgetBoardGrid role="status" aria-label="Loading the dashboard">
-        <Skeleton className={cn('h-64', SPAN_CLASS.wide)} />
-        <Skeleton className="h-64" />
+        <Skeleton className={cn('h-52', SPAN_CLASS.wide)} />
+        <Skeleton className="h-52" />
       </WidgetBoardGrid>
     </ErpStack>
   );

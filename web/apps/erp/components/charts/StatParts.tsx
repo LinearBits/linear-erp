@@ -58,7 +58,7 @@ function Sparkline({
 function figureSize(text: string): string {
   const wide = text.replace(/[^\p{L}\p{N}]/gu, '').length;
   const ems = wide * 0.64 + (text.length - wide) * 0.32;
-  return `clamp(0.9375rem, calc(100cqi / ${Math.max(ems, 1).toFixed(2)}), 1.5rem)`;
+  return `clamp(0.9375rem, calc(100cqi / ${Math.max(ems, 1).toFixed(2)}), var(--erp-widget-value-size))`;
 }
 
 /**
@@ -107,21 +107,18 @@ export function StatTile({
   const ringTone = tone === 'neutral' ? 'accent' : tone;
   const body = (
     <>
-      <dt className="flex min-w-0 items-center gap-1.5">
+      <dt className={cn(chromeText.xs, 'flex min-w-0 items-center gap-1.5 leading-snug')}>
         {Icon && (
           <Icon
             aria-hidden="true"
             className={cn(
               'size-4 shrink-0 text-[var(--eh-ink,var(--accent-text))]',
-              hue && 'size-7 rounded-lg bg-[var(--eh-soft-2)] p-1.5',
+              hue && 'size-5.5 rounded-[var(--radius)] bg-[var(--eh-soft-2)] p-1',
             )}
             strokeWidth={1.5}
           />
         )}
-        <span
-          id={labelId}
-          className="min-w-0 flex-1 break-words text-[12px] font-medium text-foreground-light"
-        >
+        <span id={labelId} className="min-w-0 flex-1 break-words text-foreground-light">
           {label}
         </span>
         {to && (
@@ -138,9 +135,8 @@ export function StatTile({
               id={valueId}
               dir={plainValue && /^[\d.,+\-\s/%]+$/.test(String(value).trim()) ? 'ltr' : undefined}
               className={cn(
-                'max-w-full text-2xl leading-tight font-medium tracking-tight tabular-nums [overflow-wrap:anywhere] [unicode-bidi:isolate]',
+                'erp-widget-value max-w-full [unicode-bidi:isolate]',
                 TILE_VALUE_TONE[tone],
-                hue && 'font-semibold',
               )}
               style={plainValue ? { fontSize: figureSize(String(value)) } : undefined}
             >
@@ -197,7 +193,7 @@ export function StatTile({
       data-tone={tone}
       data-erp-hue={hue}
       className={cn(
-        'erp-stat group/stat relative flex h-full min-w-0 flex-col gap-0.5 border border-edge bg-panel px-[var(--erp-panel-pad)] py-[var(--erp-gap)]',
+        'erp-stat group/stat relative flex h-full min-w-0 flex-col gap-0.5 border border-edge bg-panel',
         to &&
           'hover:border-[var(--eh-line,var(--border-control-hover))] hover:shadow-[var(--card-shadow-hover,none)] focus-within:outline-2 focus-within:outline-[var(--ring)]',
         className,
@@ -211,11 +207,11 @@ export function StatTile({
 export function StatTileSkeleton() {
   return (
     <div
-      className="erp-stat flex h-full min-w-0 flex-col gap-1 border border-edge bg-panel px-[var(--erp-panel-pad)] py-[var(--erp-gap)]"
+      className="erp-stat flex h-full min-w-0 flex-col gap-1 border border-edge bg-panel"
       aria-hidden="true"
     >
       <Skeleton className="h-3 w-2/3" />
-      <Skeleton className="h-6 w-5/6" />
+      <Skeleton className="h-[var(--erp-widget-value-size)] w-5/6" />
       <Skeleton className="h-3 w-1/2" />
     </div>
   );

@@ -590,6 +590,7 @@
 .erp-stat {
   position: relative;
   overflow: hidden;
+  padding: var(--erp-widget-padding);
   background: var(--surface-100, var(--surface));
   background-image: var(--card-sheen, none);
   border-color: var(--border-default, var(--border));

@@ -171,7 +171,7 @@ function OwedFigure({
       <dt className={cn(chromeText.xs, 'text-ink3')}>{label}</dt>
       <dd
         className={cn(
-          'm-0 text-[length:var(--fs-lg)] font-semibold tabular-nums [overflow-wrap:anywhere]',
+          'm-0 text-base leading-tight font-medium tabular-nums [overflow-wrap:anywhere]',
           bad ? 'text-bad' : 'text-ink',
         )}
       >

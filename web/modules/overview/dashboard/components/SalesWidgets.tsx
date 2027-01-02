@@ -60,7 +60,7 @@ export interface SalesWidgetProps {
   readonly offerLonger?: boolean;
 }
 
-const HEADLINE = 'text-xl leading-tight font-semibold tracking-tight tabular-nums wrap-anywhere';
+const HEADLINE = 'erp-widget-value';
 
 /** "No sales in this period", offering the next longer period when there is one. */
 function QuietPeriod({ ctx, offerLonger }: Pick<SalesWidgetProps, 'ctx' | 'offerLonger'>) {
@@ -93,7 +93,7 @@ export function NoSalesYet() {
       )}
     >
       <EmptyState
-        className="py-4"
+        className="py-2.5"
         icon={<ShoppingCartIcon />}
         title="No sales yet"
         hint="Your first sale will populate revenue, best sellers and payments."

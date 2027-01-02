@@ -65,7 +65,12 @@ export function StudioStatBar({
         const inner = (
           <>
             <span className="flex min-w-0 items-center justify-between gap-1.5">
-              <span className="erp-studio-stat__label flex min-w-0 items-center gap-1.5 font-mono text-[12px] font-medium tracking-[0.06em] text-ink3 uppercase">
+              <span
+                className={cn(
+                  chromeText.xs,
+                  'erp-studio-stat__label flex min-w-0 items-center gap-1.5 leading-snug text-foreground-light',
+                )}
+              >
                 {item.tone && item.tone !== 'neutral' && (
                   <span
                     aria-hidden="true"
@@ -85,7 +90,7 @@ export function StudioStatBar({
             <span className="erp-studio-stat__value mt-0.5 flex min-w-0 items-baseline justify-between gap-2">
               <span
                 className={cn(
-                  'truncate text-base leading-tight font-semibold tracking-tight tabular-nums',
+                  'truncate text-base leading-tight font-medium tabular-nums',
                   VALUE_TONE[tone],
                 )}
               >
@@ -101,7 +106,7 @@ export function StudioStatBar({
         );
 
         const cellCls = cn(
-          'flex min-w-0 flex-col justify-between rounded-[var(--erp-card-radius)] border border-border-default px-3 py-2 text-start transition-colors',
+          'flex min-w-0 flex-col justify-between rounded-[var(--erp-card-radius)] border border-border-default p-[var(--erp-widget-padding)] text-start transition-colors',
           item.active
             ? 'erp-studio-stat--active bg-surface-200 ring-1 ring-inset ring-accent/40'
             : 'bg-surface-100',

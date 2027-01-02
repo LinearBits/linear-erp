@@ -86,7 +86,7 @@ export function TrendChart({
           ))}
         </div>
         <div
-          className="relative h-36 min-w-0 flex-1 touch-pan-y text-[var(--eh-ink,var(--ink))] focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-current @min-[26rem]/trend:h-48"
+          className="relative h-32 min-w-0 flex-1 touch-pan-y text-[var(--eh-ink,var(--ink))] focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-current @min-[26rem]/trend:h-40"
           onPointerMove={onMove}
           onPointerDown={onMove}
           onPointerLeave={() => setHovered(null)}
