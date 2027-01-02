@@ -57,6 +57,7 @@ import { useDashboardDisplay } from '../hooks/useDashboardDisplay';
 import { useDashboardLayout } from '../hooks/useDashboardLayout';
 import { useModuleOn } from '../hooks/useModuleOn';
 import { erpModulePath } from '@erp/erpPaths';
+import './dashboard.css';
 
 const PERIOD_VALUES = DASHBOARD_PERIODS.map((p) => p.value);
 const FLAGS = ['0', '1'] as const;
@@ -341,7 +342,7 @@ export default function DashboardPage() {
         </>
       }
     >
-      <ErpStack tight>
+      <ErpStack className="erp-dashboard">
         <ErpToolbar
           label="Dashboard controls"
           sticky

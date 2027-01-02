@@ -1,13 +1,101 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRightIcon, type Clock } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  BoxesIcon,
+  ChartPieIcon,
+  ContactRoundIcon,
+  LandmarkIcon,
+  LayoutGridIcon,
+  PanelsTopLeftIcon,
+  StoreIcon,
+  UsersRoundIcon,
+  WorkflowIcon,
+  type Clock,
+  type LucideIcon,
+} from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
-import { hueForCategory } from '@linearbits/sdk';
+import { hueForCategory, type PlatformCategory } from '@linearbits/sdk';
 import type { ErpScreenRef } from '@erp/hooks/useErpPrefs';
 import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
 import { isModuleInProductMode } from '@/lib/navigation/productMode';
 import { ERP_MENU } from './moduleMenu';
 import { ErpScreenLink } from './ErpScreenLink';
 import { savedScreenContext } from './screens';
+
+const CATEGORY_ICONS: Partial<Record<PlatformCategory, LucideIcon>> = {
+  Overview: ChartPieIcon,
+  Sales: StoreIcon,
+  Customers: ContactRoundIcon,
+  Finance: LandmarkIcon,
+  People: UsersRoundIcon,
+  Operations: BoxesIcon,
+  Automation: WorkflowIcon,
+  Workspace: PanelsTopLeftIcon,
+};
+
+export function ErpHomeCategory({
+  category,
+  count,
+  compact,
+  single,
+  children,
+}: {
+  readonly category: PlatformCategory;
+  readonly count: number;
+  readonly compact: boolean;
+  readonly single: boolean;
+  readonly children: ReactNode;
+}) {
+  const Icon = CATEGORY_ICONS[category] ?? LayoutGridIcon;
+  const id = `erp-cat-${category}`;
+  return (
+    <section
+      aria-labelledby={id}
+      data-erp-hue={hueForCategory(category)}
+      className={cn(
+        'min-w-0 break-inside-avoid',
+        !single && 'mb-3',
+        compact &&
+          'rounded-[var(--erp-card-radius)] border border-border-default bg-surface-100 shadow-[var(--card-shadow,none)]',
+      )}
+    >
+      <h2
+        id={id}
+        className={cn(
+          'flex items-center gap-2.5 text-sm font-semibold text-foreground',
+          compact ? 'border-b border-border-muted px-3 py-2.5' : 'pb-2',
+        )}
+      >
+        <span aria-hidden="true" className="erp-chip size-7">
+          <Icon className="size-4" strokeWidth={1.75} />
+        </span>
+        {category}
+        <span
+          className={cn(
+            chromeText.xs,
+            'ms-auto rounded-md bg-[var(--eh-soft)] px-2 py-0.5 font-medium text-[var(--eh-ink)] tabular-nums',
+          )}
+        >
+          {count}
+          <span className="sr-only">{count === 1 ? ' module' : ' modules'}</span>
+        </span>
+      </h2>
+      <div
+        className={cn(
+          'grid grid-cols-1',
+          compact ? 'gap-0.5 p-1.5' : 'gap-2',
+          single &&
+            (compact
+              ? 'grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))]'
+              : 'grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))]'),
+        )}
+      >
+        {children}
+      </div>
+    </section>
+  );
+}
 
 export function ErpHomeModuleCard({
   module,
@@ -22,93 +110,65 @@ export function ErpHomeModuleCard({
 }) {
   const Icon = module.icon;
   const hue = hueForCategory(module.category);
-  const iconTileCls = cn(
-    'erp-chip shrink-0 transition-[border-color,color,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
-    compact ? 'size-7' : 'size-8',
-    href
-      ? 'group-hover:border-[var(--eh-line)] group-hover:bg-[var(--eh-soft-2)] group-hover:text-[var(--eh-ink)] group-focus-visible:border-[var(--eh-line)] group-focus-visible:text-[var(--eh-ink)]'
-      : 'border-border-muted bg-surface-75 text-foreground-muted opacity-65',
-  );
-  const countLabel = href ? `${screens} ${screens === 1 ? 'screen' : 'screens'}` : 'Off';
-  const body = compact ? (
+  const body = (
     <>
-      <span aria-hidden="true" className={iconTileCls}>
-        <Icon className="size-3.5" strokeWidth={1.6} />
-      </span>
-      <span className="flex min-w-0 flex-1 items-center gap-1.5">
-        <span
-          className={cn(
-            chromeText.sm,
-            'min-w-0 truncate font-medium tracking-[-0.01em] text-foreground',
-          )}
-        >
-          {module.title}
-        </span>
-        <span
-          className={cn(
-            chromeText.xs,
-            'ms-auto shrink-0 rounded-full border px-1.5 py-px font-mono leading-4 tabular-nums',
-            href
-              ? 'border-[var(--eh-line)]/65 bg-[var(--eh-soft)]/70 text-[var(--eh-ink)]'
-              : 'border-border-muted bg-surface-75/80 text-foreground-lighter',
-          )}
-        >
-          {href ? screens : 'Off'}
-        </span>
-        {href && (
-          <ArrowRightIcon
-            aria-hidden="true"
-            className="size-3 shrink-0 text-foreground-lighter opacity-0 transition-[opacity,transform,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5 group-hover:text-[var(--eh-ink)] group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5"
-          />
+      <span
+        aria-hidden="true"
+        className={cn(
+          'grid shrink-0 place-items-center',
+          compact
+            ? 'size-6 text-foreground-lighter group-hover:text-[var(--eh-ink)] group-focus-visible:text-[var(--eh-ink)]'
+            : 'erp-chip size-8',
         )}
+      >
+        <Icon className="size-4" strokeWidth={1.65} />
       </span>
-    </>
-  ) : (
-    <span className="flex w-full min-w-0 items-start gap-2.5">
-      <span aria-hidden="true" className={iconTileCls}>
-        <Icon className="size-4" strokeWidth={1.6} />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="flex items-center justify-between gap-2">
-          <span
-            className={cn(
-              chromeText.sm,
-              'min-w-0 truncate font-medium tracking-[-0.01em] text-foreground',
-            )}
-          >
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+          <span className={cn(chromeText.sm, 'font-medium wrap-anywhere text-foreground')}>
             {module.title}
           </span>
-          <span className="flex shrink-0 items-center gap-1.5">
-            <span
-              className={cn(
-                chromeText.xs,
-                'inline-flex shrink-0 items-center rounded-full border px-2 py-px font-mono leading-4 tabular-nums transition-colors duration-150',
-                href
-                  ? 'border-[var(--eh-line)]/65 bg-[var(--eh-soft)]/70 text-[var(--eh-ink)] group-hover:border-[var(--eh-line)]'
-                  : 'border-dashed border-border-default bg-transparent text-foreground-muted',
-              )}
-            >
-              {href ? countLabel : 'Not enabled'}
-            </span>
-            {href && (
-              <ArrowRightIcon
-                aria-hidden="true"
-                className="size-3.5 shrink-0 text-foreground-lighter opacity-55 transition-[opacity,transform,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5 group-hover:text-[var(--eh-ink)] group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5"
-              />
+          <span className={cn(chromeText.xs, 'text-foreground-lighter tabular-nums')}>
+            {href ? (
+              <>
+                {screens}
+                <span className={compact ? 'sr-only' : undefined}>
+                  {screens === 1 ? ' screen' : ' screens'}
+                </span>
+              </>
+            ) : (
+              'Not enabled'
             )}
           </span>
         </span>
-        <span
-          className={cn(chromeText.xs, 'mt-1 line-clamp-2 leading-[1.4] text-foreground-light')}
-        >
-          {module.description}
-        </span>
+        {!compact && (
+          <span
+            className={cn(
+              chromeText.xs,
+              'mt-1 block leading-[1.45] wrap-anywhere text-foreground-light',
+            )}
+          >
+            {module.description}
+          </span>
+        )}
       </span>
-    </span>
+      {href && (
+        <ArrowRightIcon
+          aria-hidden="true"
+          className={cn(
+            'size-3.5 shrink-0 text-[var(--eh-ink)] transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none rtl:-scale-x-100',
+            compact ? 'opacity-0' : 'mt-0.5 opacity-60',
+          )}
+        />
+      )}
+    </>
   );
   const className = cn(
-    'erp-card group flex h-full min-w-0 border',
-    compact ? 'items-center gap-2.5 px-3 py-2' : 'items-start p-3',
+    focusRing,
+    'group flex min-w-0 gap-2',
+    compact
+      ? 'min-h-9 items-center rounded-md px-2 py-1.5 transition-colors hover:bg-[var(--eh-soft)] focus-visible:bg-[var(--eh-soft)] motion-reduce:transition-none pointer-coarse:min-h-11'
+      : 'erp-card h-full items-start border p-3',
     !href && 'border-dashed opacity-75',
   );
   if (!href) {

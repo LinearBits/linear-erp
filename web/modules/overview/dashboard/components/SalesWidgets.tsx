@@ -60,14 +60,16 @@ export interface SalesWidgetProps {
   readonly offerLonger?: boolean;
 }
 
-const HEADLINE = 'text-[length:var(--fs-2xl)] leading-tight font-semibold tabular-nums';
+const HEADLINE = 'text-xl leading-tight font-semibold tracking-tight tabular-nums wrap-anywhere';
 
 /** "No sales in this period", offering the next longer period when there is one. */
 function QuietPeriod({ ctx, offerLonger }: Pick<SalesWidgetProps, 'ctx' | 'offerLonger'>) {
   const next = offerLonger ? longerPeriod(ctx.period) : null;
   return (
     <div className={cn(chromeText.sm, 'flex flex-wrap items-center gap-x-2 gap-y-1 text-ink3')}>
-      <span>No sales in this period</span>
+      <span>
+        No sales<span className="@max-[20rem]/widget:sr-only"> in this period</span>
+      </span>
       {next && (
         <Btn size="sm" variant="ghost" onClick={() => ctx.setPeriod(next)}>
           Show {dashboardPeriod(next).label}
@@ -142,11 +144,12 @@ export function KpiWidget({
   return (
     <ErpStack tight className={cn('min-w-0', SPAN_CLASS.full)}>
       {(view.salesVisible || view.customersVisible || view.ordersVisible || view.stockVisible) && (
-        <KpiRow label="Headline figures">
+        <KpiRow label="Headline figures" className="erp-dashboard-figures">
           {view.salesVisible && (
             <StatTile
               label={view.netRevenueAvailable ? 'Net revenue' : 'Sales revenue'}
               icon={WalletIcon}
+              hue="emerald"
               value={money(view.revenue)}
               change={comparisons ? view.growth : undefined}
               changeNote={changeNote}
@@ -160,6 +163,7 @@ export function KpiWidget({
               <StatTile
                 label="Sales"
                 icon={ShoppingCartIcon}
+                hue="sky"
                 value={formatCount(view.salesCount)}
                 hint={windowLabel}
                 change={comparisons ? compare?.countChange : undefined}
@@ -170,6 +174,7 @@ export function KpiWidget({
               <StatTile
                 label="Average sale"
                 icon={ReceiptTextIcon}
+                hue="violet"
                 value={money(view.averageSale)}
                 hint="Per sale, before returns"
                 change={comparisons ? compare?.averageChange : undefined}
@@ -181,6 +186,7 @@ export function KpiWidget({
             <StatTile
               label="Customers"
               icon={StoreIcon}
+              hue="rose"
               value={formatCount(view.customers)}
               hint="On file"
               to={
@@ -194,8 +200,9 @@ export function KpiWidget({
             <StatTile
               label="Open orders"
               icon={LayoutGridIcon}
+              hue="orange"
               value={formatCount(view.pendingOrders)}
-              hint="Pending, confirmed or in progress"
+              hint="Awaiting fulfillment"
               to={
                 on(['sales']) && can('sales_orders:view')
                   ? erpModulePath('sales', 'orders')
@@ -207,8 +214,9 @@ export function KpiWidget({
             <StatTile
               label="Low stock"
               icon={PackageSearchIcon}
+              hue={view.lowStock > 0 ? 'amber' : 'teal'}
               value={formatCount(view.lowStock)}
-              hint={view.lowStock > 0 ? 'Products at or below reorder level' : 'Nothing to reorder'}
+              hint={view.lowStock > 0 ? 'At or below reorder level' : 'Nothing to reorder'}
               tone={view.lowStock > 0 ? 'warn' : 'neutral'}
               to={
                 on(['inventory']) && can('stocklevel:view')

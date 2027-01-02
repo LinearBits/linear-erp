@@ -1,0 +1,89 @@
+.erp-dashboard {
+  container: erp-board / inline-size;
+}
+
+.erp-dashboard dl.erp-kpis.erp-dashboard-figures {
+  display: grid;
+  grid-template-columns: repeat(var(--figure-columns, 2), minmax(0, 1fr));
+  gap: clamp(0.5rem, 1.1cqi, 0.75rem);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.erp-dashboard .erp-dashboard-figures > .erp-stat {
+  gap: 0.375rem;
+  padding: clamp(0.625rem, 1.3cqi, 0.875rem);
+  border: 1px solid var(--border-default);
+  border-radius: var(--erp-card-radius);
+  background: var(--surface-100);
+  box-shadow: var(--card-shadow, none);
+}
+
+.erp-dashboard .erp-dashboard-figures > .erp-stat:has(a):is(:hover, :focus-within) {
+  border-color: var(--eh-line);
+  background: var(--eh-soft);
+}
+
+.erp-dashboard-figures dt > span {
+  color: var(--foreground);
+}
+
+@container erp-board (width < 19rem) {
+  .erp-dashboard-figures {
+    --figure-columns: 1;
+  }
+}
+
+@container erp-board (min-width: 34rem) {
+  .erp-dashboard-figures {
+    --figure-columns: 3;
+  }
+}
+
+@container erp-board (min-width: 64rem) {
+  .erp-dashboard dl.erp-kpis.erp-dashboard-figures {
+    grid-template-columns: repeat(auto-fit, minmax(9.75rem, 1fr));
+  }
+}
+
+.erp-dashboard-group {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.erp-dashboard-group > * {
+  grid-column: auto;
+}
+
+@container dashboard (min-width: 36rem) {
+  .erp-dashboard-group {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .erp-dashboard-group > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@container dashboard (min-width: 56rem) {
+  .erp-dashboard-group:has(> :nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .erp-dashboard-group > :nth-child(3):last-child {
+    grid-column: auto;
+  }
+
+  .erp-dashboard-group[data-trends]:has(> :nth-child(4)) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+@container dashboard (min-width: 64rem) {
+  .erp-dashboard-group[data-quiet]:has(> :nth-child(4)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

@@ -160,7 +160,13 @@ function AdvisorRow({
           className="erp-dot size-2 shrink-0 rounded-full"
         />
         <span className="sr-only">{SEVERITY[finding.severity].label}:</span>
-        <span className={cn(chromeText.sm, 'min-w-0 flex-1 truncate text-ink')}>
+        <span
+          className={cn(
+            chromeText.sm,
+            'min-w-0 flex-1 text-ink',
+            detailed ? 'truncate' : 'break-words',
+          )}
+        >
           {finding.title}
         </span>
         {detailed && (

@@ -237,6 +237,24 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('heading', { name: 'Payment methods' })).toBeTruthy();
   });
 
+  it('keeps related cards together and honors the width chosen in Arrange', () => {
+    renderPage();
+    const sales = () => within(screen.getByRole('region', { name: 'Sales performance' }));
+    expect(sales().getByRole('heading', { name: 'Best sellers' })).toBeTruthy();
+    expect(sales().getByRole('heading', { name: 'Payment methods' })).toBeTruthy();
+    const operations = screen.getByRole('region', { name: 'Daily operations' });
+    expect(within(operations).getByRole('heading', { name: 'Shortcuts' })).toBeTruthy();
+    expect(within(operations).queryByRole('heading', { name: 'Needs attention' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Arrange' }));
+    const width = screen.getByRole('group', { name: 'Width of Best sellers' });
+    fireEvent.click(within(width).getByRole('button', { name: 'full width' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done arranging' }));
+    const bestSellers = sales().getByRole('region', { name: 'Best sellers' });
+    expect(bestSellers.className).toContain('col-span-3');
+    expect(bestSellers.closest('.erp-dashboard-group')).toBeNull();
+  });
+
   it('keeps the period and arranging in the address', () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: '7 days' }));

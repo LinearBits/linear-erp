@@ -18,8 +18,9 @@ export interface DashboardWidgetMeta {
   readonly span: WidgetSpan;
   /** The figures row is always full width; every other widget may be resized. */
   readonly fixedSpan?: boolean | undefined;
-  /** Where the catalog files it. */
-  readonly group: 'Sales' | 'Attention' | 'Money' | 'Shortcuts';
+  /** The default board's sections follow catalog order. */
+  readonly group:
+    'Headline figures' | 'Sales performance' | 'Daily operations' | 'Recent sales & stock';
 }
 
 export const DASHBOARD_WIDGETS = [
@@ -29,70 +30,70 @@ export const DASHBOARD_WIDGETS = [
     description: 'Net revenue, sales, average sale, customers, open orders and low stock.',
     span: 'full',
     fixedSpan: true,
-    group: 'Sales',
+    group: 'Headline figures',
   },
   {
     id: 'revenue',
     title: 'Net revenue trend',
     description: 'Net revenue per day over the period, with the peak and the change.',
     span: 'wide',
-    group: 'Sales',
+    group: 'Sales performance',
   },
   {
     id: 'best-sellers',
     title: 'Best sellers',
     description: 'The products that brought in the most in the period.',
     span: 'narrow',
-    group: 'Sales',
+    group: 'Sales performance',
   },
   {
     id: 'sales-count',
     title: 'Sales per day',
     description: 'How many sales were rung up each day, with the busiest day.',
     span: 'wide',
-    group: 'Sales',
-  },
-  {
-    id: 'attention',
-    title: 'Needs attention',
-    description: 'The advisors’ top findings: overdue invoices, payroll, contracts, approvals.',
-    span: 'narrow',
-    group: 'Attention',
+    group: 'Sales performance',
   },
   {
     id: 'tenders',
     title: 'Payment methods',
     description: 'The payment mix: takings per payment method, net of refunds.',
     span: 'narrow',
-    group: 'Sales',
+    group: 'Sales performance',
   },
   {
-    id: 'latest-sales',
-    title: 'Latest sales',
-    description: 'The most recent sales, each opening its receipt.',
+    id: 'attention',
+    title: 'Needs attention',
+    description: 'The advisors’ top findings: overdue invoices, payroll, contracts, approvals.',
     span: 'narrow',
-    group: 'Sales',
-  },
-  {
-    id: 'low-stock',
-    title: 'Stock to reorder',
-    description: 'Products at or below their reorder level.',
-    span: 'narrow',
-    group: 'Attention',
+    group: 'Daily operations',
   },
   {
     id: 'receivables',
     title: 'Money owed to you',
     description: 'Unpaid and overdue invoices, and how much of what you bill is collected.',
     span: 'narrow',
-    group: 'Money',
+    group: 'Daily operations',
   },
   {
     id: 'shortcuts',
     title: 'Shortcuts',
     description: 'One click to the till, a new invoice, products and reports.',
     span: 'narrow',
-    group: 'Shortcuts',
+    group: 'Daily operations',
+  },
+  {
+    id: 'latest-sales',
+    title: 'Latest sales',
+    description: 'The most recent sales, each opening its receipt.',
+    span: 'narrow',
+    group: 'Recent sales & stock',
+  },
+  {
+    id: 'low-stock',
+    title: 'Stock to reorder',
+    description: 'Products at or below their reorder level.',
+    span: 'narrow',
+    group: 'Recent sales & stock',
   },
 ] as const satisfies readonly DashboardWidgetMeta[];
 

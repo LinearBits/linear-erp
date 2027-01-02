@@ -1,10 +1,22 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRightIcon, ShieldCheckIcon } from 'lucide-react';
+import {
+  ArrowUpRightIcon,
+  BarChart3Icon,
+  BellRingIcon,
+  BoxesIcon,
+  PackageIcon,
+  ReceiptTextIcon,
+  ShieldCheckIcon,
+  ShoppingCartIcon,
+  StoreIcon,
+  UsersIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { Chip, chromeText, cn, focusRing, Meter } from '@linearbits/sdk/ui';
 import { hueForCategory } from '@linearbits/sdk';
 import { erpModulePath } from '@erp/erpPaths';
-import { ErpGrid, ErpStack } from '@erp/components/PageKit';
+import { ErpStack } from '@erp/components/PageKit';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { shapeReceivables } from '@erp/kit/insightsMetrics';
@@ -85,7 +97,11 @@ export function LowStockWidget({ span }: { readonly span: WidgetSpan }) {
       title="Stock to reorder"
       hue="sky"
       span={span}
-      meta={view && view.count > 0 ? countOf(view.count, 'product') : undefined}
+      meta={
+        view && view.count > 0
+          ? `${countOf(view.count, 'product')} · On hand / reorder level`
+          : undefined
+      }
       more={{ label: 'Low stock', to: erpModulePath('inventory', 'low-stock') }}
     >
       {view ? (
@@ -98,10 +114,11 @@ export function LowStockWidget({ span }: { readonly span: WidgetSpan }) {
               const body = (
                 <>
                   <span className="flex min-w-0 items-baseline gap-2">
-                    <span className={cn(chromeText.sm, 'min-w-0 flex-1 break-words text-ink')}>
-                      {row.name}
+                    <span className={cn(chromeText.sm, 'min-w-0 flex-1 wrap-anywhere text-ink')}>
+                      <bdi>{row.name}</bdi>
                     </span>
                     <span
+                      dir="ltr"
                       className={cn(
                         chromeText.xs,
                         'erp-num shrink-0 font-medium',
@@ -241,35 +258,55 @@ export function ReceivablesWidget({
   );
 }
 
+const SHORTCUT_ICONS: Readonly<Record<string, LucideIcon>> = {
+  till: StoreIcon,
+  invoices: ReceiptTextIcon,
+  customers: UsersIcon,
+  products: PackageIcon,
+  stock: BoxesIcon,
+  'purchase-orders': ShoppingCartIcon,
+  reports: BarChart3Icon,
+  advisors: BellRingIcon,
+};
+
 export function ShortcutsWidget({ span }: { readonly span: WidgetSpan }) {
   const can = useErpCan();
   const on = useModuleOn();
   const shortcuts = DASHBOARD_SHORTCUTS.filter((s) => on(s.backendModules) && can(s.permission));
   if (shortcuts.length === 0) return null;
   return (
-    <WidgetFrame icon={WIDGET_ICONS.shortcuts} title="Shortcuts" span={span}>
-      <ErpGrid as="ul" min="9.5rem">
-        {shortcuts.map((s) => (
-          <li key={s.id} data-erp-hue={hueForCategory(s.category)}>
-            <Link
-              to={s.to}
-              className={cn(
-                focusRing,
-                'group flex h-full min-w-0 items-start gap-2 rounded-[var(--radius)] px-1.5 py-1.5 hover:bg-[var(--eh-soft)]',
-              )}
-            >
-              <ArrowUpRightIcon
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0 text-[var(--eh-ink)] rtl:-scale-x-100"
-              />
-              <span className="flex min-w-0 flex-col">
-                <span className={cn(chromeText.sm, 'font-medium text-ink')}>{s.label}</span>
-                <span className={cn(chromeText.xs, 'text-ink3')}>{s.hint}</span>
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ErpGrid>
+    <WidgetFrame icon={WIDGET_ICONS.shortcuts} title="Shortcuts" hue="violet" span={span}>
+      <ul className="grid grid-cols-2 gap-1.5 @min-[38rem]/widget:grid-cols-4">
+        {shortcuts.map((shortcut) => {
+          const Icon = SHORTCUT_ICONS[shortcut.id] ?? ArrowUpRightIcon;
+          return (
+            <li key={shortcut.id} data-erp-hue={hueForCategory(shortcut.category)}>
+              <Link
+                to={shortcut.to}
+                title={shortcut.hint}
+                className={cn(
+                  focusRing,
+                  chromeText.sm,
+                  'flex h-full min-h-9 items-center gap-2 rounded-[var(--radius)] bg-surface-200/60 px-2 py-1.5 font-medium text-ink transition-colors hover:bg-[var(--eh-soft-2)] motion-reduce:transition-none pointer-coarse:min-h-11',
+                )}
+              >
+                <Icon aria-hidden="true" className="size-4 shrink-0 text-[var(--eh-ink)]" />
+                <span className="min-w-0 wrap-anywhere">
+                  {shortcut.label}
+                  <span
+                    className={cn(
+                      chromeText.xs,
+                      'block font-normal text-ink3 @max-[48rem]/widget:sr-only',
+                    )}
+                  >
+                    {shortcut.hint}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </WidgetFrame>
   );
 }

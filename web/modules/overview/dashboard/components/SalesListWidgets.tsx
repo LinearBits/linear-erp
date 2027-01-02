@@ -73,7 +73,7 @@ export function BestSellersWidget({ ctx, span }: SalesWidgetProps) {
           />
         </ErpStack>
       ) : (
-        <p className={cn(chromeText.sm, 'text-ink3')}>No products sold</p>
+        <p className={cn(chromeText.sm, 'text-foreground-light')}>No products sold</p>
       )}
     </WidgetFrame>
   );
@@ -146,14 +146,14 @@ export function TendersWidget({ ctx, span }: SalesWidgetProps) {
           </ul>
         </ErpStack>
       ) : (
-        <p className={cn(chromeText.sm, 'text-ink3')}>No payments taken</p>
+        <p className={cn(chromeText.sm, 'text-foreground-light')}>No payments taken</p>
       )}
     </WidgetFrame>
   );
 }
 
 const SALE_ROW =
-  'flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-[calc(var(--radius)-2px)] px-1.5 py-1.5';
+  'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 rounded-[calc(var(--radius)-2px)] px-1 py-2 @min-[30rem]/widget:grid-cols-[minmax(0,1fr)_auto_auto]';
 
 function RecentSaleRow({
   sale,
@@ -166,20 +166,29 @@ function RecentSaleRow({
 }) {
   const body = (
     <>
-      <span className="min-w-0 flex-1 basis-24">
-        <span className={cn(chromeText.sm, 'block truncate font-medium text-ink')}>
-          {sale.number} · {sale.customer}
+      <span className="min-w-0 @max-[30rem]/widget:row-span-2">
+        <span className={cn(chromeText.sm, 'block font-medium text-ink wrap-anywhere')}>
+          <bdi>{sale.number}</bdi> · <bdi>{sale.customer}</bdi>
         </span>
-        <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
+        <span className={cn(chromeText.xs, 'block text-ink3')}>
           <Timestamp value={sale.at} />
         </span>
       </span>
       {sale.status && (
-        <Chip tone={SALE_TONE[sale.status] ?? 'muted'} className="shrink-0">
+        <Chip
+          tone={SALE_TONE[sale.status] ?? 'muted'}
+          className="justify-self-end @max-[30rem]/widget:col-start-2 @max-[30rem]/widget:row-start-2"
+        >
           {humanize(sale.status)}
         </Chip>
       )}
-      <span className={cn(chromeText.sm, 'erp-num shrink-0 font-medium text-ink')}>
+      <span
+        className={cn(
+          chromeText.sm,
+          'erp-num text-end font-medium text-ink @max-[30rem]/widget:col-start-2 @max-[30rem]/widget:row-start-1',
+          !sale.status && '@min-[30rem]/widget:col-start-3',
+        )}
+      >
         {formatMoney(sale.total, sale.currency ?? currency)}
       </span>
     </>

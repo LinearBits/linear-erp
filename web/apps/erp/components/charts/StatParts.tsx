@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import type { ModuleHue } from '@linearbits/sdk';
 import {
   ArrowDownRightIcon,
   ArrowUpRightIcon,
@@ -71,6 +72,7 @@ export function StatTile({
   change,
   changeNote,
   tone = 'neutral',
+  hue,
   icon: Icon,
   spark,
   progress,
@@ -85,6 +87,7 @@ export function StatTile({
   readonly change?: number | null | undefined;
   readonly changeNote?: string | undefined;
   readonly tone?: TileTone | undefined;
+  readonly hue?: ModuleHue | undefined;
   readonly icon?: LucideIcon | undefined;
   /** A trend drawn under the figure (oldest first). */
   readonly spark?: readonly number[] | undefined;
@@ -108,7 +111,10 @@ export function StatTile({
         {Icon && (
           <Icon
             aria-hidden="true"
-            className="size-4 shrink-0 text-[var(--eh-ink,var(--accent-text))]"
+            className={cn(
+              'size-4 shrink-0 text-[var(--eh-ink,var(--accent-text))]',
+              hue && 'size-7 rounded-lg bg-[var(--eh-soft-2)] p-1.5',
+            )}
             strokeWidth={1.5}
           />
         )}
@@ -134,6 +140,7 @@ export function StatTile({
               className={cn(
                 'max-w-full text-2xl leading-tight font-medium tracking-tight tabular-nums [overflow-wrap:anywhere] [unicode-bidi:isolate]',
                 TILE_VALUE_TONE[tone],
+                hue && 'font-semibold',
               )}
               style={plainValue ? { fontSize: figureSize(String(value)) } : undefined}
             >
@@ -188,6 +195,7 @@ export function StatTile({
   return (
     <div
       data-tone={tone}
+      data-erp-hue={hue}
       className={cn(
         'erp-stat group/stat relative flex h-full min-w-0 flex-col gap-0.5 border border-edge bg-panel px-[var(--erp-panel-pad)] py-[var(--erp-gap)]',
         to &&

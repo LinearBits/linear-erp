@@ -24,7 +24,7 @@ export function WidgetBoardGrid({
       <div
         {...rest}
         className={cn(
-          'grid min-w-0 grid-cols-1 gap-[var(--erp-gap,0.5rem)] @min-[40rem]/dashboard:grid-cols-2 @min-[64rem]/dashboard:grid-cols-3',
+          'grid min-w-0 grid-cols-1 gap-3 @min-[40rem]/dashboard:grid-cols-2 @min-[64rem]/dashboard:grid-cols-3',
           className,
         )}
       >
@@ -95,17 +95,20 @@ export function WidgetFrame({
       aria-labelledby={titleId}
       data-erp-hue={hue}
       className={cn(
-        'flex h-full min-w-0 flex-col overflow-hidden rounded-[var(--erp-card-radius)] border border-border-default bg-surface-100 [background-image:var(--card-sheen,none)] shadow-[var(--card-shadow,none)]',
+        '@container/widget flex h-full min-w-0 flex-col overflow-hidden rounded-[var(--erp-card-radius)] border border-border-default bg-surface-100 shadow-[var(--card-shadow,none)] transition-colors focus-within:border-[var(--eh-line)] motion-reduce:transition-none',
         SPAN_CLASS[span],
       )}
     >
-      <header className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border-muted bg-[var(--eh-soft,var(--surface-75))] px-[var(--erp-panel-pad)] py-[var(--erp-gap)]">
-        <div className="flex min-w-0 flex-[1_1_8rem] items-center gap-2">
-          <span aria-hidden="true" className="erp-chip size-6 shrink-0">
-            <Icon className="size-3.5" strokeWidth={1.6} />
+      <header className="flex min-w-0 items-center justify-between gap-2 px-4 pt-4 @max-[18rem]/widget:[&>a]:size-8 @max-[18rem]/widget:[&>a]:justify-center @max-[18rem]/widget:[&>a]:bg-[var(--eh-soft)]">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <span aria-hidden="true" className="erp-chip size-8 shrink-0">
+            <Icon className="size-4" strokeWidth={1.75} />
           </span>
           <div className="min-w-0">
-            <Heading id={titleId} className="break-words text-sm font-semibold text-foreground">
+            <Heading
+              id={titleId}
+              className="text-sm font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]"
+            >
               {title}
             </Heading>
             {meta && (
@@ -115,9 +118,13 @@ export function WidgetFrame({
             )}
           </div>
         </div>
-        {more && <SeeAll to={more.to}>{more.label}</SeeAll>}
+        {more && (
+          <SeeAll to={more.to} accessibleLabel={more.label}>
+            <span className="@max-[18rem]/widget:sr-only">{more.label}</span>
+          </SeeAll>
+        )}
       </header>
-      <div className={cn('min-w-0 flex-1 p-[var(--erp-panel-pad)]', bodyClassName)}>{children}</div>
+      <div className={cn('min-w-0 flex-1 p-4 pt-3', bodyClassName)}>{children}</div>
     </section>
   );
 }
