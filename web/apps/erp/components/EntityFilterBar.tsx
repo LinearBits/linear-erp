@@ -9,9 +9,8 @@ import {
   type ErpFilters,
   type ErpFilterValue,
 } from '@erp/kit/entityViews';
-import { listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
+import { useOptionCounts, type FilterCountScope } from './entityCounts';
 import { ErpMenu } from './ErpMenu';
 import { focusLost, useFocusRescue, type FocusTarget } from './focusRescue';
 import { OperatorSymbolBadge } from './OperatorSymbolBadge';
@@ -20,45 +19,7 @@ import { ScrollFade } from './ScrollFade';
 import { ToneDot } from './ToneDot';
 import { TypedFilterForm } from './TypedFilterForm';
 
-/** What the list's other filters and search are, so option counts match the rows. */
-export interface FilterCountScope {
-  readonly entity: string;
-  readonly filter: Readonly<Record<string, unknown>>;
-  readonly q: string;
-  readonly searchFields?: readonly string[] | undefined;
-}
-
-/** How many records each option would leave, one tiny read per option. */
-function useOptionCounts(field: ErpEntityField | null, scope: FilterCountScope | undefined) {
-  const countable = field && scope && (field.type === 'enum' || field.type === 'boolean');
-  const options = countable ? filterOptions(field) : [];
-  const base = countable
-    ? Object.fromEntries(Object.entries(scope.filter).filter(([key]) => key !== field.key))
-    : {};
-  return useErpResource<Readonly<Record<string, number>>>(
-    countable
-      ? `entity:${scope.entity}:filter-counts:${field.key}:${JSON.stringify(base)}:${scope.q}`
-      : null,
-    async (signal) => {
-      const counts = await Promise.all(
-        options.map(async (option) => {
-          const value = field?.type === 'boolean' ? option.value === 'true' : option.value;
-          const page = await listEntities(scope!.entity, {
-            page: 1,
-            size: 1,
-            q: scope!.q,
-            searchFields: scope!.searchFields,
-            filter: { ...base, [field!.key]: value },
-            fields: ['id'],
-            signal,
-          });
-          return [option.value, page.total] as const;
-        }),
-      );
-      return Object.fromEntries(counts);
-    },
-  );
-}
+export type { FilterCountScope } from './entityCounts';
 
 const ROW = cn(
   chromeText.sm,

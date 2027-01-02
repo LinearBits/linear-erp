@@ -1,6 +1,7 @@
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type DragEvent,
@@ -214,11 +215,24 @@ export function ErpBoard<Item>({
       // Ignore storage errors
     }
   };
-  const byKey = new Map(items.map((item) => [itemKey(item), item]));
+  const { byKey, cardsOf, keysOf } = useMemo(() => {
+    const byKey = new Map<string, Item>();
+    const cardsOf = new Map<string, Item[]>();
+    const keysOf = new Map<string, string[]>();
+    for (const { id } of columns) {
+      cardsOf.set(id, []);
+      keysOf.set(id, []);
+    }
+    for (const item of items) {
+      const key = itemKey(item);
+      const column = columnOf(item);
+      byKey.set(key, item);
+      cardsOf.get(column)?.push(item);
+      keysOf.get(column)?.push(key);
+    }
+    return { byKey, cardsOf, keysOf };
+  }, [columns, items, itemKey, columnOf]);
   const draggedItem = dragging ? byKey.get(dragging) : undefined;
-  const cardsOf = new Map(
-    columns.map((column) => [column.id, items.filter((item) => columnOf(item) === column.id)]),
-  );
   const boardSegments: readonly SegmentedBarItem[] = columns.map((column) => ({
     label: column.title,
     value: (cardsOf.get(column.id) ?? []).length,
@@ -236,14 +250,13 @@ export function ErpBoard<Item>({
 
   useLayoutEffect(() => {
     const before = placed.current;
-    const now = new Map([...cardsOf].map(([column, cards]) => [column, cards.map(itemKey)]));
-    placed.current = now;
+    placed.current = keysOf;
     const board = boardRef.current;
     const card = focused.current;
     if (!board || !card) return;
     const active = document.activeElement;
     if (active && active !== document.body && active.isConnected) return;
-    focused.current = refocusAfterMove(board, card, before, now);
+    focused.current = refocusAfterMove(board, card, before, keysOf);
   });
 
   useEffect(() => {
@@ -322,6 +335,8 @@ export function ErpBoard<Item>({
       >
         {columns.map((column) => {
           const cards = cardsOf.get(column.id) ?? [];
+          const keys = keysOf.get(column.id) ?? [];
+          const destinations = onMove ? columns.filter((c) => c.id !== column.id) : [];
           const droppable = draggedItem !== undefined && allowed(draggedItem, column.id);
           const folded = foldedCols.includes(column.id);
           return (
@@ -451,9 +466,11 @@ export function ErpBoard<Item>({
                         <li className="min-w-0">{column.empty}</li>
                       )
                     ) : (
-                      cards.map((item) => {
-                        const key = itemKey(item);
-                        const targets = onMove ? columns.filter((c) => allowed(item, c.id)) : [];
+                      cards.map((item, index) => {
+                        const key = keys[index]!;
+                        const targets = canMove
+                          ? destinations.filter((c) => canMove(item, c.id))
+                          : destinations;
                         return (
                           <li
                             key={key}
