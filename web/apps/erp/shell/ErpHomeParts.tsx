@@ -130,6 +130,8 @@ export function ErpHomeModuleCard({
   );
 }
 
+const recordId = /\b([a-f0-9]{8})(?:[ -][a-f0-9]{4}){3}[ -]([a-f0-9]{12})\b/gi;
+
 export function ErpHomeScreenChips({
   title,
   icon: Icon,
@@ -151,15 +153,21 @@ export function ErpHomeScreenChips({
         if (!module || !isModuleInProductMode(module, 'erp')) return null;
         const ModuleIcon = module.icon;
         const context = savedScreenContext(screen, screens, module.title);
+        const label = context ? `${screen.label} · ${context}` : screen.label;
+        const shortLabel = label.replace(
+          recordId,
+          (_, start: string, end: string) => `${start}…${end.slice(-4)}`,
+        );
         return (
           <Link
             key={screen.path}
             to={screen.path}
+            title={shortLabel !== label ? label : undefined}
             data-erp-hue={hueForCategory(module.category)}
             className={cn(
               chromeText.xs,
               focusRing,
-              'inline-flex max-w-full items-center gap-1.5 rounded-full border border-border-default bg-surface-100 py-0.5 ps-1 pe-2.5 font-medium text-ink2 transition-colors hover:border-[var(--eh-line)] hover:bg-surface-200 hover:text-ink',
+              'inline-flex max-w-full items-center gap-1.5 rounded-full border border-border-default bg-surface-100 py-0.5 ps-1 pe-2.5 font-medium text-ink2 transition-colors hover:border-[var(--eh-line)] hover:bg-[var(--eh-soft)] hover:text-ink pointer-coarse:min-h-11',
             )}
           >
             <span
@@ -168,10 +176,7 @@ export function ErpHomeScreenChips({
             >
               <ModuleIcon className="size-3" strokeWidth={1.5} />
             </span>
-            <span className="min-w-0 wrap-anywhere">
-              {screen.label}
-              {context && <span className="text-ink3"> · {context}</span>}
-            </span>
+            <span className="min-w-0 wrap-anywhere">{shortLabel}</span>
           </Link>
         );
       })}

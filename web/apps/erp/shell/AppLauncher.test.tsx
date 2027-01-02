@@ -408,6 +408,15 @@ describe('AppLauncherGrid', () => {
     ).toEqual(['Finance', 'Résumé Parser']);
   });
 
+  it('moves the Tab stop to a visible app when filtering out the focused category', () => {
+    render(<AppLauncherGrid apps={APPS} onOpen={vi.fn()} />);
+    screen.getByRole('link', { name: 'Jobs' }).focus();
+    fireEvent.click(screen.getByRole('button', { name: 'Finance' }));
+    expect(tabStops()).toEqual(['Finance']);
+    fireEvent.click(screen.getByRole('button', { name: 'Career' }));
+    expect(tabStops()).toEqual(['Jobs']);
+  });
+
   it('keeps the tiles to one Tab stop and moves between them with the arrows', () => {
     render(<AppLauncherGrid apps={APPS} onOpen={vi.fn()} />);
     expect(tabStops()).toEqual(['Practice']);

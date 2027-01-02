@@ -104,25 +104,24 @@ export function ErpHomeStart() {
   const tiles = useStartTiles();
   if (!tiles.length) return null;
   return (
-    <section aria-labelledby="erp-home-start" className="flex flex-col gap-2">
-      <h2 id="erp-home-start" className="heading-meta text-foreground-light">
-        Start here
-      </h2>
-      <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-2">
+    <section aria-label="Quick actions">
+      <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2">
         {tiles.map(({ href, icon: Icon, title, hint, category, waiting }) => (
           <li key={href}>
             <ErpScreenLink
               href={href}
+              title={hint}
+              aria-description={hint}
               data-erp-hue={hueForCategory(category)}
               className={cn(
-                'erp-card group flex h-full min-h-14 items-center gap-3 border px-3 py-2.5 active:scale-[0.99]',
+                'erp-card group flex h-full min-h-11 items-center gap-2 border px-2.5 py-1.5 active:scale-[0.99]',
                 waiting && 'border-border-brand',
               )}
             >
               <span
                 aria-hidden="true"
                 className={cn(
-                  'erp-chip size-8 shrink-0 transition-[border-color,color,background-color] duration-150',
+                  'erp-chip size-7 shrink-0 transition-[border-color,color,background-color] duration-150',
                   waiting
                     ? 'border-border-brand bg-primary-solid text-primary-solid-foreground'
                     : 'group-hover:border-[var(--eh-line)] group-hover:bg-[var(--eh-soft-2)] group-hover:text-[var(--eh-ink)]',
@@ -130,19 +129,14 @@ export function ErpHomeStart() {
               >
                 <Icon className="size-4" strokeWidth={1.6} />
               </span>
-              <span className="min-w-0 flex-1">
-                <span
-                  dir="auto"
-                  className="block text-[14px] leading-snug font-medium tracking-[-0.01em] text-foreground"
-                >
-                  {title}
-                </span>
-                <span
-                  dir="auto"
-                  className={cn(chromeText.xs, 'line-clamp-2 text-foreground-light')}
-                >
-                  {hint}
-                </span>
+              <span
+                dir="auto"
+                className={cn(
+                  chromeText.sm,
+                  'min-w-0 flex-1 wrap-anywhere font-medium text-foreground',
+                )}
+              >
+                {title}
               </span>
               <ArrowRightIcon
                 aria-hidden="true"

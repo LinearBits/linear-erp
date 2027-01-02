@@ -35,6 +35,7 @@ import {
 } from './launcherApps';
 
 import '@erp/styles/erp.css';
+import './AppLauncher.css';
 
 export { isPlainLeftClick } from './AppLauncherTile';
 
@@ -109,13 +110,6 @@ export function AppLauncherGrid({
           `${app.title} ${app.category}`.toLowerCase().includes(needle.toLowerCase()),
         )
       : (locked?.apps ?? []);
-  const pinned = needle ? [] : pickLauncherApps(apps, pinnedIds);
-  const recent =
-    needle || (variant === 'page' && apps.length <= 3)
-      ? []
-      : pickLauncherApps(apps, recentIds)
-          .filter((app) => !pinnedSet.has(app.id) && app.id !== currentId)
-          .slice(0, variant === 'menu' ? MENU_RECENTS : PAGE_RECENTS);
   const groups = needle ? [] : groupLauncherApps(apps);
   const activeCategory =
     selectedCategory === 'all' || groups.some((group) => group.category === selectedCategory)
@@ -123,6 +117,14 @@ export function AppLauncherGrid({
       : 'all';
   const visibleGroups =
     activeCategory === 'all' ? groups : groups.filter((group) => group.category === activeCategory);
+  const showShortcuts = !needle && activeCategory === 'all';
+  const pinned = showShortcuts ? pickLauncherApps(apps, pinnedIds) : [];
+  const recent =
+    !showShortcuts || (variant === 'page' && apps.length <= 3)
+      ? []
+      : pickLauncherApps(apps, recentIds)
+          .filter((app) => !pinnedSet.has(app.id) && app.id !== currentId)
+          .slice(0, variant === 'menu' ? MENU_RECENTS : PAGE_RECENTS);
   const resultSummary = !needle
     ? ''
     : matches.length + lockedMatches.length === 0
@@ -135,7 +137,7 @@ export function AppLauncherGrid({
     : [
         ...pinned.map((app) => `pinned:${app.id}`),
         ...recent.map((app) => `recent:${app.id}`),
-        ...groups.flatMap((group) => group.apps.map((app) => `all:${app.id}`)),
+        ...visibleGroups.flatMap((group) => group.apps.map((app) => `all:${app.id}`)),
       ];
   if (locked?.href) tileKeys.push(...lockedMatches.map((app) => `locked:${app.id}`));
   const tabStop = tileKeys.includes(roving) ? roving : (tileKeys[0] ?? '');
@@ -193,20 +195,28 @@ export function AppLauncherGrid({
   };
 
   const section = (
-    key: string,
+    key: 'pinned' | 'recent' | 'all',
     heading: ReactNode,
     sectionApps: readonly LauncherApp[],
-    hue?: string,
+    groupIndex?: number,
   ) =>
     sectionApps.length > 0 && (
-      <section key={key} aria-labelledby={`${headingId}-${key}`}>
+      <section
+        key={key === 'all' ? String(heading) : key}
+        aria-labelledby={`${headingId}-${groupIndex ?? key}`}
+        style={
+          variant === 'page'
+            ? { flexBasis: `min(100%, calc(${sectionApps.length} * var(--launcher-column)))` }
+            : undefined
+        }
+      >
         <h2
-          id={`${headingId}-${key}`}
-          data-erp-hue={hue}
+          id={`${headingId}-${groupIndex ?? key}`}
+          data-erp-hue={key === 'all' ? sectionApps[0]?.hue : undefined}
           className={cn(
             chromeText.xs,
             'erp-launcher__heading',
-            !hue && 'erp-launcher__heading--plain',
+            key !== 'all' && 'erp-launcher__heading--plain',
           )}
         >
           {heading}
@@ -219,90 +229,108 @@ export function AppLauncherGrid({
 
   return (
     <div className="erp-launcher" data-variant={variant}>
-      <div className="erp-launcher__search relative block">
-        <label htmlFor={`${headingId}-search`} className="sr-only">
-          Search apps
-        </label>
-        <SearchIcon
-          aria-hidden="true"
-          className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-ink3"
-        />
-        <input
-          id={`${headingId}-search`}
-          name="apps-search"
-          ref={inputRef}
-          type="search"
-          value={query}
-          placeholder="Search apps"
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return;
-            if (event.key === 'ArrowDown') {
-              event.preventDefault();
-              tiles()[0]?.focus();
-            } else if (event.key === 'Enter' && matches[0]) {
-              event.preventDefault();
-              onOpen(matches[0].href);
-            } else if (event.key === 'Escape' && query) {
-              event.preventDefault();
-              event.stopPropagation();
-              setQuery('');
-            }
-          }}
-          className={cn(
-            INPUT_CLS,
-            'w-full border-border-control bg-field ps-8 pe-10 hover:border-border-control-hover [&::-webkit-search-cancel-button]:appearance-none',
-          )}
-        />
-        {query && (
-          <button
-            tabIndex={0}
-            type="button"
-            aria-label="Clear app search"
-            onClick={() => {
-              setQuery('');
-              inputRef.current?.focus();
+      <div className="erp-launcher__filters">
+        <div className="erp-launcher__search relative block">
+          <label htmlFor={`${headingId}-search`} className="sr-only">
+            Search apps
+          </label>
+          <SearchIcon
+            aria-hidden="true"
+            className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-ink3"
+          />
+          <input
+            id={`${headingId}-search`}
+            name="apps-search"
+            ref={inputRef}
+            type="search"
+            value={query}
+            placeholder="Search apps"
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                tiles()[0]?.focus();
+              } else if (event.key === 'Enter' && matches[0]) {
+                event.preventDefault();
+                onOpen(matches[0].href);
+              } else if (event.key === 'Escape' && query) {
+                event.preventDefault();
+                event.stopPropagation();
+                setQuery('');
+              }
             }}
             className={cn(
-              focusRing,
-              'erp-launcher__clear absolute end-0 top-1/2 grid -translate-y-1/2 place-items-center rounded text-ink3 hover:bg-surface-200 hover:text-ink',
+              INPUT_CLS,
+              'w-full border-border-control bg-field ps-8 pe-10 hover:border-border-control-hover [&::-webkit-search-cancel-button]:appearance-none',
             )}
-          >
-            <XIcon aria-hidden="true" className="size-4" />
-          </button>
-        )}
-      </div>
-      {!needle && groups.length > 1 && (
-        <div
-          role="group"
-          aria-label="Filter apps by suite"
-          className="erp-launcher__suites flex shrink-0 items-center overflow-x-auto"
-        >
-          <button
-            tabIndex={0}
-            type="button"
-            aria-pressed={activeCategory === 'all'}
-            onClick={() => setSelectedCategory('all')}
-            className={cn(focusRing, 'erp-launcher__suite')}
-          >
-            All ({apps.length})
-          </button>
-          {groups.map((group) => (
+          />
+          {query && (
             <button
               tabIndex={0}
-              key={group.category}
               type="button"
-              aria-pressed={activeCategory === group.category}
-              onClick={() => setSelectedCategory(group.category)}
+              aria-label="Clear app search"
+              onClick={() => {
+                setQuery('');
+                inputRef.current?.focus();
+              }}
+              className={cn(
+                focusRing,
+                'erp-launcher__clear absolute end-0 top-1/2 grid -translate-y-1/2 place-items-center rounded text-ink3 hover:bg-surface-200 hover:text-ink',
+              )}
+            >
+              <XIcon aria-hidden="true" className="size-4" />
+            </button>
+          )}
+        </div>
+        {!needle && groups.length > 1 && (
+          <div
+            role="group"
+            aria-label="Filter apps by suite"
+            className="erp-launcher__suites flex shrink-0 items-center overflow-x-auto"
+          >
+            {variant === 'page' && (
+              <select
+                aria-label="Filter apps by suite"
+                className={cn(INPUT_CLS, 'erp-launcher__select')}
+                value={activeCategory}
+                onChange={(event) => setSelectedCategory(event.target.value)}
+              >
+                <option value="all">All ({apps.length})</option>
+                {groups.map((group) => (
+                  <option key={group.category} value={group.category}>
+                    {group.category}
+                  </option>
+                ))}
+              </select>
+            )}
+            <button
+              tabIndex={0}
+              type="button"
+              aria-pressed={activeCategory === 'all'}
+              onClick={() => setSelectedCategory('all')}
               className={cn(focusRing, 'erp-launcher__suite')}
             >
-              {group.category}
+              All ({apps.length})
             </button>
-          ))}
-        </div>
-      )}
+            {groups.map((group) => (
+              <button
+                tabIndex={0}
+                key={group.category}
+                data-erp-hue={group.apps[0]?.hue}
+                type="button"
+                aria-pressed={activeCategory === group.category}
+                onClick={() => setSelectedCategory(group.category)}
+                className={cn(focusRing, 'erp-launcher__suite')}
+              >
+                {group.category}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       <p
         role="status"
         className={cn(
@@ -328,66 +356,25 @@ export function AppLauncherGrid({
             ) : null}
           </>
         ) : (
-          <>
-            {activeCategory === 'all' &&
-              section(
-                'pinned',
-                <>
-                  <Pin aria-hidden="true" className="size-3" />
-                  Pinned
-                </>,
-                pinned,
-              )}
-            {activeCategory === 'all' &&
-              section(
-                'recent',
-                <>
-                  <ClockIcon aria-hidden="true" className="size-3" />
-                  Recent
-                </>,
-                recent,
-              )}
-            {visibleGroups.length > 1 && visibleGroups.every((g) => g.apps.length === 1) ? (
-              <div className="flex flex-wrap items-stretch gap-x-5 gap-y-4">
-                {visibleGroups.map((group) => (
-                  <section
-                    key={group.category}
-                    data-erp-hue={group.apps[0]?.hue}
-                    aria-labelledby={`${headingId}-${group.category}`}
-                    className="flex w-[8rem] shrink-0 flex-col"
-                  >
-                    <h2
-                      id={`${headingId}-${group.category}`}
-                      className={cn(chromeText.xs, 'erp-launcher__heading')}
-                    >
-                      {group.category}
-                    </h2>
-                    <ul className="erp-launcher__grid flex-1 [grid-template-columns:minmax(0,1fr)]">
-                      {group.apps.map((app) => tile('all', app))}
-                    </ul>
-                  </section>
-                ))}
-              </div>
-            ) : (
-              visibleGroups.map((group) => (
-                <section
-                  key={group.category}
-                  data-erp-hue={group.apps[0]?.hue}
-                  aria-labelledby={`${headingId}-${group.category}`}
-                >
-                  <h2
-                    id={`${headingId}-${group.category}`}
-                    className={cn(chromeText.xs, 'erp-launcher__heading')}
-                  >
-                    {group.category}
-                  </h2>
-                  <ul className="erp-launcher__grid">
-                    {group.apps.map((app) => tile('all', app))}
-                  </ul>
-                </section>
-              ))
+          <div className="erp-launcher__sections">
+            {section(
+              'pinned',
+              <>
+                <Pin aria-hidden="true" className="size-3" />
+                Pinned
+              </>,
+              pinned,
             )}
-          </>
+            {section(
+              'recent',
+              <>
+                <ClockIcon aria-hidden="true" className="size-3" />
+                Recent
+              </>,
+              recent,
+            )}
+            {visibleGroups.map((group, index) => section('all', group.category, group.apps, index))}
+          </div>
         )}
         {locked && lock && lockedMatches.length > 0 && (
           <section aria-labelledby={`${headingId}-locked`} className="erp-launcher__locked">

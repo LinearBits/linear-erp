@@ -251,19 +251,12 @@ export default function ErpHomeBusinessPulse({
     return null;
   }
 
-  const headerHref =
-    moduleLandingHref(accessibleModules, 'dashboard') ??
-    moduleLandingHref(accessibleModules, 'reports') ??
-    cards[0]!.href;
-
   return (
     <ErpHomePulse
       id="erp-home-business-pulse-heading"
       title="Business pulse"
       category="Overview"
       icon={ActivityIcon}
-      href={headerHref}
-      action="Open Dashboard"
     >
       {cards.map((card) => (
         <ErpHomePulseCard

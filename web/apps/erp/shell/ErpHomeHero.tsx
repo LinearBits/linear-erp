@@ -1,30 +1,17 @@
 import { Link } from 'react-router-dom';
-import { Building2Icon, CommandIcon, LayoutGridIcon, PinIcon, SearchIcon } from 'lucide-react';
-import {
-  chromeText,
-  cn,
-  focusRing,
-  SegmentedBarSvg,
-  type SegmentedBarItem,
-} from '@linearbits/sdk/ui';
-import { hueForName, initialsOf } from '@linearbits/sdk';
-import { shortcutHint } from '@/lib/utils/keyboard';
+import { LayoutDashboardIcon, LayoutGridIcon, PinIcon, SearchIcon } from 'lucide-react';
+import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { hueForName } from '@linearbits/sdk';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { formatCount } from '@erp/kit/format';
+import { ErpScreenLink } from './ErpScreenLink';
 
-function greeting(now: Date): string {
-  const hour = now.getHours();
-  if (hour < 5) return 'Working late';
-  if (hour < 12) return 'Good morning';
-  if (hour < 18) return 'Good afternoon';
-  return 'Good evening';
-}
+const totalClass = cn(
+  chromeText.sm,
+  focusRing,
+  'inline-flex items-center gap-1.5 rounded-[var(--radius)] px-2 py-1.5 text-ink2 transition-colors hover:bg-[var(--eh-soft)] hover:text-ink pointer-coarse:min-h-11',
+);
 
-/**
- * Supabase Studio `TopSection`-inspired workspace hero for ERP Home:
- * clean company/workspace title, live subdomain pill, 3-column SingleStat
- * summary row, and primary command/app actions.
- */
 export function ErpHomeHero({
   displayName,
   parentWorkspaceName,
@@ -36,7 +23,7 @@ export function ErpHomeHero({
   modulesOnCount,
   totalScreens,
   pinnedCount,
-  categorySegments,
+  dashboardHref,
   onOpenPalette,
   onFocusPinned,
 }: {
@@ -46,177 +33,87 @@ export function ErpHomeHero({
   readonly baseDomain?: string | undefined;
   readonly isPersonalMode: boolean;
   readonly activeAreas: string;
-  /** Every role the person holds here, by name. */
   readonly roles: readonly string[];
   readonly modulesOnCount: number;
   readonly totalScreens: number;
   readonly pinnedCount: number;
-  readonly categorySegments: readonly SegmentedBarItem[];
+  readonly dashboardHref?: string | undefined;
   readonly onOpenPalette: () => void;
   readonly onFocusPinned: () => void;
 }) {
-  const now = new Date();
   return (
     <section
       data-erp-hue={hueForName(displayName)}
-      className="grid grid-cols-1 items-center gap-4 border-b border-border-default pb-4 lg:grid-cols-[minmax(0,1fr)_auto]"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2"
       aria-label="Workspace"
     >
-      <div className="flex min-w-0 flex-col gap-3.5">
-        <div className="flex min-w-0 items-center gap-3.5">
-          <span aria-hidden="true" className="erp-chip size-10 shrink-0 text-sm font-semibold">
-            {isPersonalMode ? (
-              <Building2Icon className="size-4.5" strokeWidth={1.6} />
-            ) : (
-              initialsOf(displayName)
-            )}
+      <div className="min-w-0 flex-[1_1_15rem] wrap-anywhere">
+        <h2 className="text-base font-semibold text-ink sm:hidden">{displayName}</h2>
+        <div className={cn(chromeText.sm, 'flex flex-wrap items-center gap-x-2 gap-y-1 text-ink2')}>
+          <span>
+            {isPersonalMode
+              ? `Workspace setup${activeAreas ? ` · ${activeAreas} active` : ''}`
+              : [roles.join(', '), parentWorkspaceName].filter(Boolean).join(' · ')}
           </span>
-          <div className="min-w-0 wrap-anywhere">
-            <p className="heading-meta text-foreground-lighter">
-              {greeting(now)} ·{' '}
-              {now.toLocaleDateString(undefined, {
-                weekday: 'short',
-                month: 'short',
-                day: 'numeric',
-              })}
-            </p>
-            <h2 className="mt-0.5 text-2xl leading-tight font-medium tracking-tight text-foreground sm:text-[1.65rem]">
-              {displayName}
-            </h2>
-            <p
-              className={cn(
-                chromeText.xs,
-                'mt-1 flex flex-wrap items-center gap-2 text-foreground-light',
-              )}
-            >
-              <span>
-                {isPersonalMode
-                  ? `Workspace setup${activeAreas ? ` · ${activeAreas} active` : ''}`
-                  : [roles.join(', '), parentWorkspaceName ?? ''].filter(Boolean).join(' · ')}
-              </span>
-              {activeHost && (
-                <span className="inline-flex items-center gap-1 rounded-[var(--radius)] border border-border-default bg-surface-75 px-1.5 py-0.5 font-mono text-[12px] text-foreground-light">
-                  <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
-                  {activeHost}.{baseDomain ?? 'linearbits.com'}
-                </span>
-              )}
-            </p>
-          </div>
-        </div>
-        <div
-          role="group"
-          aria-label="Workspace totals"
-          className="flex flex-wrap items-center gap-x-8 gap-y-3"
-        >
-          <Link
-            to={ERP_PATHS.apps}
-            className={cn(
-              focusRing,
-              'group flex min-w-0 items-center gap-2.5 rounded-[var(--radius)]',
-            )}
-          >
-            <span className="erp-chip size-9 transition-colors group-hover:border-[var(--eh-line)] group-hover:bg-[var(--eh-soft-2)]">
-              <LayoutGridIcon aria-hidden="true" className="size-4" strokeWidth={1.6} />
+          {activeHost && (
+            <span className="inline-flex items-center gap-1.5 rounded-[var(--radius)] bg-[var(--eh-soft)] px-1.5 py-0.5 font-mono text-[12px] text-[var(--eh-ink)]">
+              <span
+                aria-hidden="true"
+                className="size-1.5 shrink-0 rounded-full bg-[var(--eh-ink)]"
+              />
+              {activeHost}.{baseDomain ?? 'linearbits.com'}
             </span>
-            <span className="min-w-0">
-              <span className="heading-meta block text-foreground-lighter">Modules on</span>
-              <span className="flex items-center gap-2.5">
-                <span className="text-lg leading-tight font-medium text-foreground tabular-nums">
-                  {formatCount(modulesOnCount)}
-                </span>
-                {categorySegments.length > 1 && (
-                  <SegmentedBarSvg
-                    segments={categorySegments}
-                    width={72}
-                    height={4}
-                    title="Enabled modules by suite group"
-                  />
-                )}
-              </span>
-            </span>
-          </Link>
-          <button
-            tabIndex={0}
-            type="button"
-            className={cn(
-              focusRing,
-              'group flex min-w-0 items-center gap-2.5 rounded-[var(--radius)] text-start',
-            )}
-            onClick={onOpenPalette}
-          >
-            <span className="grid size-9 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light transition-colors group-hover:bg-surface-200 group-hover:text-foreground">
-              <SearchIcon aria-hidden="true" className="size-4" strokeWidth={1.6} />
-            </span>
-            <span className="min-w-0">
-              <span className="heading-meta block text-foreground-lighter">Screens</span>
-              <span className="block text-lg leading-tight font-medium text-foreground tabular-nums">
-                {formatCount(totalScreens)}
-              </span>
-            </span>
-          </button>
-          <button
-            tabIndex={0}
-            type="button"
-            className={cn(
-              focusRing,
-              'group flex min-w-0 items-center gap-2.5 rounded-[var(--radius)] text-start disabled:opacity-75',
-            )}
-            disabled={pinnedCount === 0}
-            onClick={onFocusPinned}
-          >
-            <span className="grid size-9 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light transition-colors group-hover:bg-surface-200 group-hover:text-foreground">
-              <PinIcon aria-hidden="true" className="size-4" strokeWidth={1.6} />
-            </span>
-            <span className="min-w-0">
-              <span className="heading-meta block text-foreground-lighter">Pinned</span>
-              <span className="flex items-baseline gap-1.5">
-                <span className="text-lg leading-tight font-medium text-foreground tabular-nums">
-                  {formatCount(pinnedCount)}
-                </span>
-                {pinnedCount === 0 && (
-                  <span className={cn(chromeText.xs, 'text-foreground-lighter')}>
-                    Pin any screen
-                  </span>
-                )}
-              </span>
-            </span>
-          </button>
+          )}
         </div>
       </div>
-      <div className="erp-hero__actions">
-        <Link
-          to={ERP_PATHS.apps}
-          className={cn(
-            chromeText.sm,
-            focusRing,
-            'inline-flex h-9 items-center gap-1.5 rounded-[var(--radius)] border border-border-control bg-control px-3 font-medium text-foreground transition-colors hover:border-border-control-hover hover:bg-surface-200 active:scale-[0.98]',
-          )}
-        >
-          <LayoutGridIcon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.5} />
-          All apps
+      <div
+        role="group"
+        aria-label="Workspace totals"
+        className="flex flex-wrap items-center gap-0.5 rounded-[var(--erp-card-radius)] border border-border-default bg-surface-100 p-0.5"
+      >
+        <Link to={ERP_PATHS.apps} title="All apps" className={totalClass}>
+          <LayoutGridIcon aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
+          <span>Modules on</span>
+          <strong className="font-semibold text-ink">{formatCount(modulesOnCount)}</strong>
         </Link>
         <button
           tabIndex={0}
           type="button"
+          className={totalClass}
           onClick={onOpenPalette}
+          title="Search screens and records"
           aria-keyshortcuts="Meta+K Control+K"
+        >
+          <SearchIcon aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
+          <span>Screens</span>
+          <strong className="font-semibold text-ink">{formatCount(totalScreens)}</strong>
+        </button>
+        <button
+          tabIndex={0}
+          type="button"
+          className={cn(totalClass, 'disabled:opacity-70 disabled:hover:bg-transparent')}
+          disabled={pinnedCount === 0}
+          onClick={onFocusPinned}
+          title={pinnedCount === 0 ? 'Pin any screen' : 'Focus pinned screens'}
+        >
+          <PinIcon aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
+          <span>Pinned</span>
+          <strong className="font-semibold text-ink">{formatCount(pinnedCount)}</strong>
+        </button>
+      </div>
+      {dashboardHref && (
+        <ErpScreenLink
+          href={dashboardHref}
           className={cn(
             chromeText.sm,
             focusRing,
-            'inline-flex h-9 items-center gap-1.5 rounded-[var(--radius)] border border-border-brand bg-primary-solid px-3 font-medium text-primary-solid-foreground transition-colors hover:bg-primary-solid-hover active:scale-[0.98]',
+            'inline-flex min-h-9 items-center justify-center gap-2 rounded-[var(--radius)] bg-primary-solid px-3 font-semibold text-primary-solid-foreground transition-colors hover:bg-primary-solid-hover pointer-coarse:min-h-11',
           )}
         >
-          <CommandIcon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.5} />
-          <span dir="auto">Jump to…</span>
-          <kbd
-            dir="ltr"
-            aria-hidden="true"
-            className="ms-1 hidden rounded border border-current/25 bg-black/10 px-1 py-0.5 font-mono text-[12px] sm:inline-flex pointer-coarse:hidden"
-          >
-            {shortcutHint('K')}
-          </kbd>
-        </button>
-      </div>
+          <LayoutDashboardIcon aria-hidden="true" className="size-4" />
+          Open Dashboard
+        </ErpScreenLink>
+      )}
     </section>
   );
 }

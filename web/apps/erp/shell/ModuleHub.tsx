@@ -81,11 +81,11 @@ function SurfaceTile({
   return (
     <li
       className={cn(
-        'erp-card group relative flex h-full min-w-0 flex-col border transition-[border-color,background-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-[var(--eh-line,var(--border-control-hover))] hover:shadow-[var(--card-shadow-hover,none)] motion-reduce:transition-none',
+        'erp-card group relative flex h-full min-w-0 flex-col border transition-colors hover:border-[var(--eh-line,var(--border-control-hover))] hover:bg-[var(--eh-soft)] focus-within:border-[var(--eh-line)]',
         compact ? 'gap-1.5 p-2.5' : 'gap-2 p-3.5',
       )}
     >
-      <div className="flex items-start gap-2.5">
+      <div className="flex items-center gap-2">
         <span
           aria-hidden="true"
           className="erp-chip size-7 transition-[border-color,color,background-color] duration-150 group-hover:border-[var(--eh-line)] group-hover:bg-[var(--eh-soft-2)] group-hover:text-[var(--eh-ink)]"
@@ -126,10 +126,10 @@ function SurfaceTile({
               title={`New ${nounInSentence(surface.noun)}`}
               className={cn(
                 focusRing,
-                'relative z-[1] grid size-6 place-items-center rounded-[var(--radius)] border border-border-control bg-control text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-100 hover:text-foreground pointer-coarse:size-11',
+                'relative z-[1] grid size-7 place-items-center rounded-[var(--radius)] border border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)] transition-colors hover:bg-[var(--eh-soft-2)] pointer-coarse:size-11',
               )}
             >
-              <PlusIcon aria-hidden="true" className="size-3.5" />
+              <PlusIcon aria-hidden="true" className="size-4" />
             </Link>
           )}
         </div>
@@ -183,7 +183,7 @@ function SurfaceTile({
           className={cn(
             chromeText.xs,
             focusRing,
-            'relative z-[1] inline-flex items-center gap-1 self-start rounded-[var(--radius)] border border-border-control bg-control px-2 py-0.5 font-medium text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-100 hover:text-foreground',
+            'relative z-[1] inline-flex min-h-7 items-center gap-1 self-start rounded-[var(--radius)] border border-[var(--eh-line)] bg-[var(--eh-soft)] px-2 font-medium text-[var(--eh-ink)] transition-colors hover:bg-[var(--eh-soft-2)] pointer-coarse:min-h-11',
           )}
         >
           <PlusIcon aria-hidden="true" className="size-3" />
@@ -240,10 +240,11 @@ function RecentRecords({
           className={cn(
             chromeText.xs,
             focusRing,
-            'font-medium text-foreground-light transition-colors hover:text-foreground hover:underline',
+            'inline-flex items-center gap-1 font-medium text-[var(--eh-ink)] hover:underline',
           )}
         >
           View all
+          <ArrowRightIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
         </Link>
       }
     >
@@ -332,7 +333,7 @@ export function ModuleHub({ module }: { readonly module: PlatformModule }) {
   const lead = surfaces[0]?.surface;
   return (
     <ErpPage
-      size="default"
+      size="large"
       icon={module.icon}
       title={module.title}
       description={module.description}
@@ -352,7 +353,9 @@ export function ModuleHub({ module }: { readonly module: PlatformModule }) {
                 chromeText.xs,
                 focusRing,
                 'inline-flex h-7 items-center gap-1 rounded-md px-2 font-medium transition-colors pointer-coarse:h-11',
-                compactTiles ? 'bg-surface-100 text-ink shadow-xs' : 'text-ink3 hover:text-ink',
+                compactTiles
+                  ? 'bg-[var(--eh-soft-2)] text-[var(--eh-ink)]'
+                  : 'text-ink3 hover:text-ink',
               )}
             >
               <ListIcon aria-hidden="true" className="size-3.5" />
@@ -367,7 +370,9 @@ export function ModuleHub({ module }: { readonly module: PlatformModule }) {
                 chromeText.xs,
                 focusRing,
                 'inline-flex h-7 items-center gap-1 rounded-md px-2 font-medium transition-colors pointer-coarse:h-11',
-                !compactTiles ? 'bg-surface-100 text-ink shadow-xs' : 'text-ink3 hover:text-ink',
+                !compactTiles
+                  ? 'bg-[var(--eh-soft-2)] text-[var(--eh-ink)]'
+                  : 'text-ink3 hover:text-ink',
               )}
             >
               <LayoutGridIcon aria-hidden="true" className="size-3.5" />
@@ -377,76 +382,84 @@ export function ModuleHub({ module }: { readonly module: PlatformModule }) {
         ) : undefined
       }
     >
-      <div className={cn('grid gap-3', lead && 'xl:grid-cols-[minmax(0,1fr)_19rem]')}>
-        <div className="flex min-w-0 flex-col gap-2.5">
-          {sections.map((section) => {
-            const tools = section.items.filter((s) => s.page);
-            const records = section.items.filter((s) => s.surface);
-            return (
-              <section
-                key={section.group ?? '__ungrouped'}
-                aria-label={section.group ?? 'Screens'}
-                className="flex flex-col gap-1.5"
+      <div
+        className={cn(
+          'grid items-start gap-3',
+          lead && '@4xl:grid-cols-[minmax(0,1fr)_minmax(17rem,25%)]',
+        )}
+      >
+        <div className="flex min-w-0 flex-col gap-3">
+          {sections.map((section) => (
+            <section
+              key={section.group ?? '__ungrouped'}
+              aria-label={section.group ?? 'Screens'}
+              className="flex flex-col gap-1.5"
+            >
+              {section.group && (
+                <h2
+                  className={cn(
+                    chromeText.sm,
+                    'flex items-center gap-2 font-semibold text-[var(--eh-ink)] after:h-px after:flex-1 after:bg-border-muted',
+                  )}
+                >
+                  {section.group}
+                </h2>
+              )}
+              <ul
+                className={cn(
+                  'grid gap-2',
+                  compactTiles
+                    ? 'grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))]'
+                    : 'grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))]',
+                )}
               >
-                {section.group && (
-                  <h2 className="heading-meta text-foreground-lighter">{section.group}</h2>
-                )}
-                {tools.length > 0 && (
-                  <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12.5rem),1fr))] gap-1.5">
-                    {tools.map((screen) => {
-                      const Icon = screen.page?.icon ?? LayoutTemplateIcon;
-                      return (
-                        <li key={screen.to}>
-                          <ErpScreenLink
-                            href={screen.href}
-                            className={cn(
-                              focusRing,
-                              'erp-card group flex h-full items-center gap-2 rounded-[var(--erp-card-radius)] border border-border-default bg-surface-100 px-2.5 py-2 transition-colors',
-                            )}
-                          >
-                            <span
-                              aria-hidden="true"
-                              className="erp-chip size-7 transition-colors group-hover:bg-[var(--eh-soft-2)]"
-                            >
-                              <Icon className="size-3.5" strokeWidth={1.6} />
-                            </span>
-                            <span
-                              className={cn(
-                                chromeText.sm,
-                                'min-w-0 flex-1 truncate font-medium text-ink',
-                              )}
-                            >
-                              {screen.label}
-                            </span>
-                            <ArrowRightIcon
-                              aria-hidden="true"
-                              className="size-3.5 shrink-0 text-ink3 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--eh-ink)] rtl:-scale-x-100"
-                            />
-                          </ErpScreenLink>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-                {records.length > 0 && (
-                  <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-1.5">
-                    {records.map((screen) => {
-                      const index = surfaces.indexOf(screen);
-                      return screen.surface ? (
-                        <SurfaceTile
-                          key={screen.to}
-                          screen={screen}
-                          surface={screen.surface}
-                          live={index < LIVE_TILES}
-                          compact={compactTiles}
+                {section.items.map((screen) => {
+                  if (screen.surface) {
+                    return (
+                      <SurfaceTile
+                        key={screen.to}
+                        screen={screen}
+                        surface={screen.surface}
+                        live={surfaces.indexOf(screen) < LIVE_TILES}
+                        compact={compactTiles}
+                      />
+                    );
+                  }
+                  const Icon = screen.page?.icon ?? LayoutTemplateIcon;
+                  return (
+                    <li key={screen.to}>
+                      <ErpScreenLink
+                        href={screen.href}
+                        className={cn(
+                          focusRing,
+                          'erp-card group flex h-full items-center gap-2 border border-border-default px-2.5 py-2.5 transition-colors hover:border-[var(--eh-line)] hover:bg-[var(--eh-soft)]',
+                        )}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="erp-chip size-7 transition-colors group-hover:bg-[var(--eh-soft-2)]"
+                        >
+                          <Icon className="size-3.5" strokeWidth={1.6} />
+                        </span>
+                        <span
+                          className={cn(
+                            chromeText.sm,
+                            'min-w-0 flex-1 wrap-break-word font-medium text-ink',
+                          )}
+                        >
+                          {screen.label}
+                        </span>
+                        <ArrowRightIcon
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0 text-ink3 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--eh-ink)] rtl:-scale-x-100"
                         />
-                      ) : null;
-                    })}
-                  </ul>
-                )}
-              </section>
-            );
-          })}
+                      </ErpScreenLink>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
         </div>
         {lead && <RecentRecords module={module} surface={lead} />}
       </div>
