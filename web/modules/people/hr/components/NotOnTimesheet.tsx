@@ -25,7 +25,7 @@ export function NotOnTimesheet({ from, to }: { readonly from: string; readonly t
   const can = useErpCan();
   const mayRead = can('timesheets:view') || can('payroll_runs:view');
   const days = useErpResource(
-    mayRead ? `entity:Attendance:not-on-timesheet:${from}` : null,
+    mayRead ? `entity:Attendance:not-on-timesheet:${from}:${to}` : null,
     async (signal) =>
       readDaysNotOnTimesheet(
         await callErpFunction<unknown>('getAttendanceNotOnTimesheet', { from, to }, signal),

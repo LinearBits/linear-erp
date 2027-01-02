@@ -13,6 +13,7 @@ import {
   useToast,
   type DialogStepTabItem,
 } from '@linearbits/sdk/ui';
+import { localIsoDay } from '@erp/kit/days';
 import { addAttachment, ATTACHMENT_ACCEPT } from '@erp-platform/api/attachments';
 import { createEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -264,10 +265,12 @@ export function AddDocumentSheet({
                   disabled={saving}
                   onPick={setExpires}
                   options={[1, 2, 5].map((years) => {
-                    const base = issued ? new Date(`${issued}T00:00:00`) : new Date();
-                    base.setFullYear(base.getFullYear() + years);
-                    const iso = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}`;
-                    return { label: `+${years}y`, value: iso };
+                    const anchor = issued || localIsoDay();
+                    const [y = 2000, m = 1, d = 1] = anchor.split('-').map(Number);
+                    const next = new Date(Date.UTC(y + years, m - 1, d));
+                    // Clamp Feb 29 -> Feb 28 when the target year is not a leap year.
+                    if (next.getUTCMonth() !== m - 1) next.setUTCDate(0);
+                    return { label: `+${years}y`, value: next.toISOString().slice(0, 10) };
                   })}
                 />
               }

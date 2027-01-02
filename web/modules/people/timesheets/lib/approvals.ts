@@ -13,6 +13,7 @@ export const SHEET_FIELDS = [
   'id',
   'name',
   'employee_id',
+  'created_by_id',
   'period_start',
   'period_end',
   'status',
@@ -33,6 +34,7 @@ export interface QueuedSheet {
   readonly id: string;
   readonly name: string;
   readonly employeeId: string;
+  readonly createdById: string;
   readonly start: string | null;
   readonly end: string | null;
   readonly submittedAt: string;
@@ -54,6 +56,7 @@ export function toQueuedSheet(record: ErpRecord): QueuedSheet | null {
     id,
     name: text(record['name']),
     employeeId: text(record['employee_id']),
+    createdById: text(record['created_by_id']),
     start: isoDayOf(record['period_start']),
     end: isoDayOf(record['period_end']),
     submittedAt: text(record['submitted_at']),

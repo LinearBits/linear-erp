@@ -61,3 +61,36 @@ func TestGetMyLeave_ListsTheNewestRequests(t *testing.T) {
 		t.Fatalf("requests = %d, first %q; want %d newest first", len(got.Requests), got.Requests[0].ID, myLeaveRequestLimit)
 	}
 }
+
+func TestGetMyLeave_ComputesAccruedAvailableForDeactivatedMonthlyType(t *testing.T) {
+	repo := leaveFixture(t, "pending", day(2099, 3, 3), day(2099, 3, 5))
+	repo.Seed("LeaveType", map[string]any{
+		"id": "retired-monthly", "tenant_id": "tenant-test", "company_id": "company-test",
+		"name": "Retired Monthly", "is_active": false, "is_paid": true,
+		"days_per_year": 12.0, "accrual_method": "monthly",
+	})
+	repo.Seed("LeaveBalance", map[string]any{
+		"id": "b-ret", "tenant_id": "tenant-test", "company_id": "company-test",
+		"employee_id": "e1", "leave_type_id": "retired-monthly", "year": 2099,
+		"balance": 12.0, "used_days": 0.0,
+	})
+	svc := newLeaveTestService(repo)
+	ctx := testutil.ScopedContext(t, "tenant-test", "company-test", "staff-user", "staff")
+
+	got, err := svc.GetMyLeave(ctx, types.MyLeaveRequest{Year: 2099})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.LeaveTypes) != 1 || got.LeaveTypes[0].ID != "annual" {
+		t.Fatalf("inactive type should stay hidden from LeaveTypes: %+v", got.LeaveTypes)
+	}
+	var retAvail float64 = -1
+	for _, b := range got.Balances {
+		if b.LeaveTypeID == "retired-monthly" {
+			retAvail = b.Available
+		}
+	}
+	if retAvail != 0.0 {
+		t.Fatalf("deactivated monthly balance available = %v, want 0.0 for future year (balances=%+v)", retAvail, got.Balances)
+	}
+}

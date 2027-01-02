@@ -148,4 +148,37 @@ describe('EmployeeAccessActions', () => {
     );
     expect(container.textContent).toBe('');
   });
+
+  it('prevents duplicate PIN submissions and disables inputs while busy', async () => {
+    let finish!: () => void;
+    callErpFunction.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ status: 'ok' });
+        }),
+    );
+    render(
+      <EmployeeAccessActions
+        record={record}
+        name="Ana"
+        canSetPin
+        canManageTill={false}
+        canLinkLogin={false}
+        onChanged={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /set pos pin/i }));
+    const pinInput = screen.getByLabelText(/^new pin/i) as HTMLInputElement;
+    const repeatInput = screen.getByLabelText(/repeat the pin/i) as HTMLInputElement;
+    fireEvent.change(pinInput, { target: { value: '4821' } });
+    fireEvent.change(repeatInput, { target: { value: '4821' } });
+    const form = pinInput.closest('form')!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(callErpFunction).toHaveBeenCalledTimes(1);
+    expect(pinInput.disabled).toBe(true);
+    expect(repeatInput.disabled).toBe(true);
+    finish();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
 });

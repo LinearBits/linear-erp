@@ -40,7 +40,7 @@ export function EmployeePinSheet({
   };
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (posPinProblem(pin, again)) return;
+    if (busy || posPinProblem(pin, again)) return;
     setBusy(true);
     try {
       await callErpFunction('changeEmployeePIN', { employee_id: employeeId, new_pin: pin });
@@ -68,6 +68,7 @@ export function EmployeePinSheet({
             inputMode="numeric"
             autoComplete="new-password"
             value={pin}
+            disabled={busy}
             onChange={(e) => setPin(pinDigits(e.target.value))}
             required
           />
@@ -78,6 +79,7 @@ export function EmployeePinSheet({
             inputMode="numeric"
             autoComplete="new-password"
             value={again}
+            disabled={busy}
             onChange={(e) => setAgain(pinDigits(e.target.value))}
             required
           />
@@ -127,7 +129,7 @@ export function LinkLoginSheet({
   };
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (!userId || userId === currentUserId) return;
+    if (busy || !userId || userId === currentUserId) return;
     setBusy(true);
     try {
       await callErpFunction('updateUser', { user_id: userId, employee_id: employeeId });

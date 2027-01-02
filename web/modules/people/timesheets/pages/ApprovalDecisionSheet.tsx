@@ -101,6 +101,7 @@ export function ApprovalDecisionSheet({
                 rows={3}
                 required
                 autoFocus
+                disabled={busy}
                 onChange={(event) => onReasonChange(event.target.value)}
               />
             </Field>

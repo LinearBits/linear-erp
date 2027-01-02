@@ -50,10 +50,34 @@ func normalizeLeaveType(data map[string]any, create bool) error {
 	if err := normalizeLeaveTypeFlag(data, "is_paid", create, true); err != nil {
 		return err
 	}
+	if err := normalizeLeaveTypeAccrualMethod(data, create); err != nil {
+		return err
+	}
 	if err := normalizeLeavingPayout(data, create); err != nil {
 		return err
 	}
 	return normalizeLeaveTypeFlag(data, "is_active", create, true)
+}
+
+func normalizeLeaveTypeAccrualMethod(data map[string]any, create bool) error {
+	raw, ok := data["accrual_method"]
+	if !ok && !create {
+		return nil
+	}
+	method := strings.ToLower(strings.TrimSpace(conv.AsString(raw)))
+	switch method {
+	case "":
+		if create || raw == nil {
+			data["accrual_method"] = accrualNone
+			return nil
+		}
+		return apperr.Validation("accrual method must be none or monthly")
+	case accrualNone, accrualMonthly:
+		data["accrual_method"] = method
+		return nil
+	default:
+		return apperr.Validation("accrual method must be none or monthly")
+	}
 }
 
 // normalizeLeavingPayout: what unused days are worth to somebody who leaves;

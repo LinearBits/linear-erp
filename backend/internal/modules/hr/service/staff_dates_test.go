@@ -31,3 +31,25 @@ func TestDateSentence(t *testing.T) {
 		}
 	}
 }
+
+func TestStaffDatesSQLSupersedesPermanentDocsAndIgnoresArchivedTraining(t *testing.T) {
+	for _, needle := range []string{
+		"n.expires_on IS NULL AND n.created_at >= d.created_at",
+		"AND NOT COALESCE(n.archived, false)",
+	} {
+		if !containsSubstring(staffDatesSQL, needle) {
+			t.Errorf("staffDatesSQL missing %q", needle)
+		}
+	}
+}
+
+func containsSubstring(haystack, needle string) bool {
+	return len(needle) == 0 || (len(haystack) >= len(needle) && func() bool {
+		for i := 0; i <= len(haystack)-len(needle); i++ {
+			if haystack[i:i+len(needle)] == needle {
+				return true
+			}
+		}
+		return false
+	}())
+}

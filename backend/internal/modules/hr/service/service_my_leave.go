@@ -39,8 +39,10 @@ func (s *DefaultService) GetMyLeave(ctx context.Context, req types.MyLeaveReques
 	if err != nil {
 		return nil, err
 	}
+	allTypes := map[string]map[string]any{}
 	activeTypes := map[string]map[string]any{}
 	for _, lt := range leaveTypes {
+		allTypes[conv.AsString(lt["id"])] = lt
 		if active, ok := lt["is_active"].(bool); ok && !active {
 			continue
 		}
@@ -72,7 +74,7 @@ func (s *DefaultService) GetMyLeave(ctx context.Context, req types.MyLeaveReques
 		typeID := conv.AsString(b["leave_type_id"])
 		hasRow[typeID] = true
 		available := conv.ToFloat64(b["balance"])
-		if lt := activeTypes[typeID]; lt != nil {
+		if lt := allTypes[typeID]; lt != nil {
 			if available, _, err = s.leaveAvailable(ctx, employeeID, lt, b, year, asOf); err != nil {
 				return nil, err
 			}

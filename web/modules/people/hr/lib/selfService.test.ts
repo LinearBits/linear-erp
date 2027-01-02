@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { numOrNull } from './raw';
 import {
   averageScore,
   canWithdraw,
@@ -158,5 +159,16 @@ describe('profile figures', () => {
     expect(
       toBalanceRow({ id: 'b', leave_type_id: 't', year: 2026, balance: 15, used_days: 5 }),
     ).toEqual({ id: 'b', typeId: 't', year: 2026, left: 15, used: 5, share: 0.25 });
+  });
+});
+
+describe('numOrNull', () => {
+  it('returns null for non-numeric or blank values and preserves zero', () => {
+    expect(numOrNull('not-a-number')).toBeNull();
+    expect(numOrNull(NaN)).toBeNull();
+    expect(numOrNull('   ')).toBeNull();
+    expect(numOrNull(null)).toBeNull();
+    expect(numOrNull('0')).toBe(0);
+    expect(numOrNull(4.5)).toBe(4.5);
   });
 });

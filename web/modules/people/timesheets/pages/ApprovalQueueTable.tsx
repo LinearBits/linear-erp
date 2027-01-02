@@ -20,6 +20,7 @@ export function ApprovalQueueTable({
   nameOf,
   onChain,
   canDecide,
+  canDecideRow,
   working,
   busy,
   onApprove,
@@ -42,6 +43,7 @@ export function ApprovalQueueTable({
   readonly nameOf: (employeeId: string) => string;
   readonly onChain: (sheet: QueuedSheet) => boolean;
   readonly canDecide: boolean;
+  readonly canDecideRow?: ((sheet: QueuedSheet) => boolean) | undefined;
   /** The timesheet being approved from its row. */
   readonly working: string | null;
   readonly busy: boolean;
@@ -125,7 +127,7 @@ export function ApprovalQueueTable({
           <Chip tone="accent" icon={null}>
             On approval chain
           </Chip>
-        ) : canDecide ? (
+        ) : canDecide && (canDecideRow ? canDecideRow(s) : true) ? (
           <span data-print="hide" className="inline-flex justify-end gap-1">
             <Btn
               size="xs"

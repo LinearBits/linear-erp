@@ -15,7 +15,7 @@ import type { ErpEntityField } from '@erp/kit/entity';
 import { addDays, dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { countOf, formatCount, formatList, formatWeekday } from '@erp/kit/format';
 import { createRetryKey, type RetryKey } from '@erp/kit/retryKey';
-import { callErpFunction, createEntity, listEntities } from '@erp-platform/api/client';
+import { callErpFunction, createEntity, getEntity, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
@@ -80,29 +80,58 @@ export default function WeeklyTimesheetPage() {
   const sheets = useErpResource('entity:Timesheet:weekly', (signal) =>
     listEntities('Timesheet', { page: 1, size: 50, sort: '-created_at', signal }),
   );
-  const sheetRows = sheets.data?.items ?? [];
+  const listedSheetRows = sheets.data?.items ?? [];
+  const listedSheetIds = useMemo(
+    () => new Set(listedSheetRows.map((s) => String(s.id))),
+    [listedSheetRows],
+  );
+  const [rawSheetId, setRawSheetId] = useQueryParam('sheet', '');
+  const requestedSheet = useErpResource(
+    rawSheetId && sheets.data && !listedSheetIds.has(rawSheetId)
+      ? `entity:Timesheet:single:${rawSheetId}`
+      : null,
+    (signal) => getEntity('Timesheet', rawSheetId, signal).catch(() => null),
+  );
+  const sheetRows = useMemo(() => {
+    const extra = requestedSheet.data;
+    if (
+      rawSheetId &&
+      extra &&
+      typeof extra['id'] === 'string' &&
+      extra['id'] === rawSheetId &&
+      !listedSheetIds.has(rawSheetId)
+    ) {
+      return [...listedSheetRows, extra];
+    }
+    return listedSheetRows;
+  }, [listedSheetRows, listedSheetIds, rawSheetId, requestedSheet.data]);
   const sheetsTotal = sheets.data?.total ?? 0;
   // Each employee has a timesheet per period: the picker names whose it is.
   const sheetOwners = useRefLabels(EMPLOYEE_REF, sheetRows);
-  const sheetIds = useMemo(
-    () => (sheets.data?.items ?? []).map((s) => String(s.id)),
-    [sheets.data],
-  );
-  const [selectedSheetId, setSelectedSheetId] = useQueryParam('sheet', '', {
-    allowed: sheetIds,
-  });
+  const sheetIds = useMemo(() => new Set(sheetRows.map((s) => String(s.id))), [sheetRows]);
+  const selectedSheetId = sheetIds.has(rawSheetId) ? rawSheetId : '';
+  const setSelectedSheetId = (nextId: string) => setRawSheetId(nextId);
+  const waitingRequestedSheet =
+    Boolean(rawSheetId) && !listedSheetIds.has(rawSheetId) && requestedSheet.data === undefined && !requestedSheet.error;
   const autoPickedSheet = useRef(false);
   useEffect(() => {
-    if (autoPickedSheet.current || selectedSheetId !== '' || sheetRows.length === 0) return;
+    if (
+      autoPickedSheet.current ||
+      selectedSheetId !== '' ||
+      waitingRequestedSheet ||
+      sheetRows.length === 0
+    ) {
+      return;
+    }
     const preferred =
       sheetRows.find((s) => isSheetOpen(sheetStatus(s))) ??
       sheetRows.find((s) => takesHours(sheetStatus(s))) ??
       (sheetRows.length === 1 ? sheetRows[0] : undefined);
     if (preferred && typeof preferred.id === 'string') {
       autoPickedSheet.current = true;
-      setSelectedSheetId(preferred.id);
+      setRawSheetId(preferred.id);
     }
-  }, [selectedSheetId, setSelectedSheetId, sheetRows]);
+  }, [selectedSheetId, waitingRequestedSheet, setRawSheetId, sheetRows]);
   const projects = useErpResource('entity:Project:weekly', (signal) =>
     listEntities('Project', { page: 1, size: 50, sort: 'name', signal }),
   );
@@ -509,6 +538,7 @@ export default function WeeklyTimesheetPage() {
                     {weekendNames && (
                       <ErpSwitch
                         checked={showWeekend}
+                        disabled={busy !== null}
                         onChange={setShowWeekend}
                         label="Weekend"
                         hint={`Show ${weekendNames}`}

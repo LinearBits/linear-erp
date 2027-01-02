@@ -1,3 +1,4 @@
+import { localDayStart } from '@erp/kit/days';
 import { collectPages } from '@erp/kit/collectPages';
 import type { ErpRecord } from '@erp/kit/entity';
 import {
@@ -284,7 +285,7 @@ export async function loadLeaveByStatus(
   const sinceBoundary = since
     ? since.includes('T')
       ? since
-      : new Date(`${since}T00:00:00`).toISOString()
+      : localDayStart(since)
     : null;
   const page = await listAll(
     'LeaveRequest',

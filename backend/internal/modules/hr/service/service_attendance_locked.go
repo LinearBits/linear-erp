@@ -144,6 +144,10 @@ const maxLockedDaysRange = 100
 // their timesheet was sent or approved and whose hours still differ, counting
 // the pay items that corrected them since.
 func (s *DefaultService) GetAttendanceNotOnTimesheet(ctx context.Context, req types.AttendanceNotOnTimesheetRequest) (*types.AttendanceNotOnTimesheetResponse, error) {
+	scope := tenant.FromContext(ctx)
+	if scope.IsCustomer() {
+		return nil, apperr.Forbidden("the hours to pay are for whoever may open timesheets or payroll")
+	}
 	// It tells what a colleague's timesheet and corrected hours say.
 	quiet, auth := plugincaps.WithSilentPermissionCheck(ctx), s.authorizationPort()
 	if auth.CheckPermission(quiet, "timesheet", plugincaps.ActionView) != nil && auth.CheckPermission(quiet, "payrollrun", plugincaps.ActionView) != nil {
@@ -218,13 +222,15 @@ func (s *DefaultService) fillLockedDays(ctx context.Context, days map[string]*ty
 			item.AttendanceHours = roundHours(item.AttendanceHours + attendanceHours(*att))
 		}
 	}
-	timesheets, err := s.companyRows(ctx, "Timesheet", map[string]any{"id": map[string]any{"$in": sheetIDs}})
+	sheetFilter := s.authorizationPort().ApplyDataScopeToFilters(ctx, "Timesheet", map[string]any{"id": map[string]any{"$in": sheetIDs}})
+	timesheets, err := s.companyRows(ctx, "Timesheet", sheetFilter)
 	if err != nil {
 		return err
 	}
+	auth := s.authorizationPort()
 	sheet := map[string]map[string]any{}
 	for _, row := range timesheets {
-		if !editableTimesheet(row) {
+		if !editableTimesheet(row) && auth.PassesDataScope(ctx, "Timesheet", row) {
 			sheet[mapString(row, "id")] = row
 		}
 	}
