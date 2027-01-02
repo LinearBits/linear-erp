@@ -2,12 +2,40 @@ package repository
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	financetypes "github.com/LinearBits/linear-erp/internal/modules/finance/types"
 )
+
+// PaymentCreditAllocations reads the live allocations used by a refund preview.
+// Keep each source in posting order for the same currency rounding as a locked read.
+func (r *PostgresRepository) PaymentCreditAllocations(ctx context.Context, tenantID, companyID string, ids []string) ([]financetypes.InvoiceAllocation, []financetypes.CreditRefundAllocation, error) {
+	if err := r.ResolveScope(ctx, &tenantID, &companyID); err != nil {
+		return nil, nil, err
+	}
+	invoices, err := r.scanAllocations(ctx, `
+		SELECT id, invoice_id, source_type, source_id, amount::float8, allocated_on, COALESCE(idempotency_key, '')
+		FROM invoice_allocations
+		WHERE tenant_id = $1::uuid AND company_id = $2 AND source_type = 'payment'
+		  AND source_id = ANY($3::text[]) AND voided_at IS NULL
+		ORDER BY source_id, allocated_on, created_at`, tenantID, companyID, ids)
+	if err != nil {
+		return nil, nil, err
+	}
+	refunds, err := r.scanCreditRefundAllocations(ctx, `
+		SELECT id, refund_id, source_type, source_id, amount::float8, allocated_on, COALESCE(created_by, '')
+		FROM credit_refund_allocations
+		WHERE tenant_id = $1::uuid AND company_id = $2 AND source_type = 'payment'
+		  AND source_id = ANY($3::text[]) AND voided_at IS NULL
+		ORDER BY source_id, allocated_on, created_at`, tenantID, companyID, ids)
+	if err != nil {
+		return nil, nil, fmt.Errorf("credit refunds: %w", err)
+	}
+	return invoices, refunds, nil
+}
 
 // CreateCreditRefundAllocation records that a refund paid back part of a
 // credit note or of a payment's unapplied part.
