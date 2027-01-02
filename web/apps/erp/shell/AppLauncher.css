@@ -59,11 +59,17 @@ a.erp-launcher__tile:is(:hover, :focus-visible) .erp-launcher__icon {
   gap: 1.25rem 1rem;
 }
 
+.erp-app-card.erp-launcher__card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+}
+
 .erp-launcher__open {
   display: flex;
   position: static;
-  flex: 1;
-  flex-direction: column;
+  flex-wrap: wrap;
+  gap: var(--card-gap);
   border-radius: inherit;
   text-decoration: none;
 }
@@ -75,13 +81,32 @@ a.erp-launcher__tile:is(:hover, :focus-visible) .erp-launcher__icon {
   border-radius: inherit;
 }
 
-.erp-launcher__open:has(+ .erp-app-card__footer) .erp-app-card__body {
-  padding-block-end: 0;
-}
+@container erp-app-card (width > 14rem) {
+  .erp-launcher__open:has(+ .erp-app-card__footer) {
+    display: grid;
+    grid-area: 1 / 1 / 3;
+    grid-template-columns: var(--card-art) minmax(0, 1fr);
+    grid-template-rows: subgrid;
+    row-gap: normal;
+    padding-inline-end: 2.5rem;
+  }
 
-.erp-launcher__card > .erp-app-card__footer {
-  padding-inline: var(--card-inset);
-  padding-block-end: var(--card-inset);
+  .erp-launcher__open .erp-app-art {
+    grid-row: 1 / 3;
+  }
+
+  .erp-launcher__card > .erp-app-card__footer {
+    grid-area: 2 / 1;
+    margin: 0;
+    padding: 0;
+    padding-inline: calc(var(--card-art) + var(--card-gap)) 2.5rem;
+    pointer-events: none;
+  }
+
+  .erp-launcher__card .erp-launcher__card-pin {
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+  }
 }
 
 .erp-launcher__card:has([aria-current='page']) {

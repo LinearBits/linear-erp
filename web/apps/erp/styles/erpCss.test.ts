@@ -16,9 +16,9 @@ const css = readCssBundle(fileURLToPath(new URL('./erp.css', import.meta.url))).
 );
 
 /** Every declaration block whose selector list names `selector` exactly. */
-function blocksFor(selector: string): string[] {
+function blocksFor(selector: string, source = css): string[] {
   const blocks: string[] = [];
-  for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+  for (const match of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const selectors = match[1]!.split(',').map((part) => part.trim().replace(/\s+/g, ' '));
     if (selectors.includes(selector)) blocks.push(match[2]!);
   }
@@ -26,6 +26,20 @@ function blocksFor(selector: string): string[] {
 }
 
 describe('erp.css', () => {
+  it('keeps grouped app cards and launcher matches in two columns with monochrome card art', () => {
+    const cards = readCssBundle(
+      fileURLToPath(new URL('../components/AppCard.css', import.meta.url)),
+    );
+    for (const selector of ['.erp-app-groups', '.erp-app-deck.erp-launcher__matches']) {
+      expect(blocksFor(selector, cards).join()).toContain(
+        'grid-template-columns: repeat(2, minmax(0, 1fr))',
+      );
+    }
+    expect(blocksFor('.erp-app-deck', cards).join()).toContain('grid-template-columns: subgrid');
+    expect(blocksFor('.erp-app-card .erp-app-art', cards).join()).toContain('filter: grayscale(1)');
+    expect(blocksFor('.erp-app-art', cards).join()).not.toContain('grayscale');
+  });
+
   it('shares compact table and form rules across ERP routes, admin, sheets and modal portals', () => {
     const density = readCssBundle(fileURLToPath(new URL('./erp-density.css', import.meta.url)));
     const admin = readCssBundle(

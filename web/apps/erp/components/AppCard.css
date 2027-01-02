@@ -10,21 +10,17 @@
 
 .erp-app-groups,
 .erp-app-deck.erp-launcher__matches {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .erp-app-groups {
-  container: erp-catalog / inline-size;
   inline-size: 100%;
-  grid-auto-flow: row dense;
   row-gap: 1rem;
 }
 
 .erp-app-group {
-  --slots: 1;
-  --items: 6;
   display: grid;
-  grid-column: span min(var(--slots), var(--items));
+  grid-column: 1 / -1;
   grid-template-columns: subgrid;
   grid-template-rows: auto 1fr;
   min-inline-size: 0;
@@ -32,46 +28,7 @@
 }
 
 .erp-app-group[data-count='1'] {
-  --items: 1;
-}
-.erp-app-group[data-count='2'] {
-  --items: 2;
-}
-.erp-app-group[data-count='3'] {
-  --items: 3;
-}
-.erp-app-group[data-count='4'] {
-  --items: 4;
-}
-.erp-app-group[data-count='5'] {
-  --items: 5;
-}
-
-/* Each category spans up to six 8rem tracks and the 0.625rem gaps between them. */
-@container erp-catalog (min-width: 16.625rem) {
-  .erp-app-group {
-    --slots: 2;
-  }
-}
-@container erp-catalog (min-width: 25.25rem) {
-  .erp-app-group {
-    --slots: 3;
-  }
-}
-@container erp-catalog (min-width: 33.875rem) {
-  .erp-app-group {
-    --slots: 4;
-  }
-}
-@container erp-catalog (min-width: 42.5rem) {
-  .erp-app-group {
-    --slots: 5;
-  }
-}
-@container erp-catalog (min-width: 51.125rem) {
-  .erp-app-group {
-    --slots: 6;
-  }
+  grid-column: auto;
 }
 
 .erp-app-group__title {
@@ -108,20 +65,22 @@
 .erp-app-deck {
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
-  grid-auto-rows: 1fr;
 }
 
 .erp-app-card {
-  --card-inset: 0.5625rem;
-  --card-radius: 0.6875rem;
+  --card-art: 2.75rem;
+  --card-gap: 0.75rem;
+  container: erp-app-card / inline-size;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  gap: var(--card-gap);
   min-inline-size: 0;
+  padding: 0.75rem;
   position: relative;
   isolation: isolate;
-  border: 1px solid color-mix(in srgb, var(--eh-ink) 10%, var(--border-default));
-  border-radius: var(--card-radius);
-  background: linear-gradient(155deg, var(--eh-soft), transparent 90%), var(--surface-100);
+  border: 1px solid var(--border-default);
+  border-radius: 0.625rem;
+  background: var(--surface-100);
   color: var(--text);
   text-decoration: none;
   transition:
@@ -160,13 +119,26 @@
   background-image: url('./app-art/services.webp');
 }
 
+.erp-app-card .erp-app-art {
+  align-self: start;
+  inline-size: var(--card-art);
+  border-radius: 0.5rem;
+  color: var(--text);
+  background: var(--surface-200);
+  filter: grayscale(1);
+}
+
+.erp-app-card .erp-app-art > svg {
+  inline-size: 55%;
+  block-size: 55%;
+}
+
 .erp-app-card__body {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-inline-size: 0;
   gap: 0.25rem;
-  padding: var(--card-inset);
   overflow-wrap: anywhere;
 }
 
@@ -187,17 +159,10 @@
   color: var(--foreground-light);
 }
 
-.erp-app-card .erp-app-card__badges {
-  position: absolute;
-  inset-block-start: 0.5rem;
-  inset-inline: 0.5rem;
-}
-
 .erp-app-card .erp-app-card__badges > * {
   max-inline-size: 100%;
   height: auto;
   white-space: normal;
-  background-color: var(--surface-100);
 }
 
 .erp-app-card__footer,
@@ -213,8 +178,45 @@
   gap: 0.25rem;
   font-size: 0.75rem;
   font-weight: 400;
-  color: color-mix(in oklab, var(--eh-ink) 55%, var(--foreground-light));
+  color: var(--foreground-light);
   line-height: 1.35;
+}
+
+.erp-app-card__footer > svg {
+  flex: none;
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  color: var(--text);
+}
+
+@container erp-app-card (min-width: 18rem) {
+  .erp-app-card__body:has(> .erp-app-card__footer) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+    column-gap: 0.5rem;
+  }
+
+  .erp-app-card__description {
+    grid-column: 1 / -1;
+  }
+
+  .erp-app-card__body > .erp-app-card__footer {
+    grid-area: 1 / 2;
+    margin: 0;
+    padding: 0;
+    gap: 0.5rem;
+  }
+}
+
+@container erp-app-card (max-width: 14rem) {
+  .erp-app-card .erp-app-art {
+    inline-size: 2.25rem;
+  }
+
+  .erp-app-card__body {
+    flex-basis: 100%;
+  }
 }
 
 .erp-app-card__actions > :is(a, button) {
